@@ -477,6 +477,7 @@ def song_rule_fires(request, song_pk: int):
     from apps.engine_rules.firing import fire_all, rule_from_model
     from apps.engine_rules.models import EngineRule
     from apps.engine_rules.slicer import slices_for_song
+    from apps.voicings.lookup import exact_13b9_chart_voicings
     from .models import Song
 
     song = get_object_or_404(
@@ -504,12 +505,11 @@ def song_rule_fires(request, song_pk: int):
     sections: OrderedDict[str, dict] = OrderedDict()
     total_fires = 0
 
-    for slice_ in slices_for_song(song):
+    slices = list(slices_for_song(song))
+    exact_voicings = exact_13b9_chart_voicings(slices)
+    for slice_ in slices:
+        documented = exact_voicings.get(slice_.target_chord_canonical, [])
         results = fire_all(rule_dicts, slice_)
-        if not results:
-            # Still record the slice in the section so an empty chord
-            # renders, but skip if section has no fires at all.
-            pass
         tokens = []
         for result in results:
             rule_pk = pk_by_rule_id.get(result.rule_id)
@@ -539,7 +539,7 @@ def song_rule_fires(request, song_pk: int):
                     "then_action": result.then_action,
                 },
             })
-        if not tokens:
+        if not tokens and not documented:
             continue
         total_fires += len(tokens)
         section_label = slice_.section_label or "(unsectioned)"
@@ -553,6 +553,7 @@ def song_rule_fires(request, song_pk: int):
             "chord_quality": slice_.chord_quality,
             "beat_in_measure": slice_.beat_in_measure,
             "tokens": tokens,
+            "documented_voicings": documented,
         })
         section_block["fire_count"] += len(tokens)
 
