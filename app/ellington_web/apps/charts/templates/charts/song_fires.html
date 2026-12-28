@@ -120,6 +120,14 @@
             <span>beat {{ slice.beat_in_measure }} · <code>{{ slice.chord_quality }}</code></span>
           </div>
 
+          {% if slice.documented_voicings %}
+            <p class="documented-voicings">Documented voicings (exact root and quality, unranked):
+              {% for voicing in slice.documented_voicings %}
+                <a href="{% url 'voicings:voicing_detail' voicing.pk %}">{{ voicing.name }}</a>{% if not forloop.last %}; {% endif %}
+              {% endfor %}
+            </p>
+          {% endif %}
+
           {% for token in slice.tokens %}
             {% with p=token.payload %}
               <article class="rule-token
