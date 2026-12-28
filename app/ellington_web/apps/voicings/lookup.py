@@ -97,29 +97,62 @@ def resolve_voicings_for_rule(rule: "EngineRule") -> QuerySet[Voicing]:
     return qs
 
 
-_FLAT_NINTH_THIRTEENTH = re.compile(r"([A-G][#b]?)13(?:b9|\(b9\))")
+# Full-symbol spellings per quality. Anything not listed (slash chords, added
+# alterations, unlisted shorthand) attaches no documented shape.
+_EXACT_SUFFIXES = {
+    "maj": ("",),
+    "min": ("m", "min"),
+    "maj6": ("6",),
+    "min6": ("m6", "min6"),
+    "maj7": ("maj7",),
+    "maj9": ("maj9",),
+    "add9": ("add9",),
+    "min7": ("m7", "min7"),
+    "min9": ("m9", "min9"),
+    "min11": ("m11", "min11"),
+    "min7b5": ("m7b5", "min7b5", "m7(b5)", "ø", "ø7"),
+    "dim7": ("dim7", "°7"),
+    "dom7": ("7",),
+    "dom9": ("9",),
+    "dom11": ("11",),
+    "dom13": ("13",),
+    "13b9": ("13b9", "13(b9)"),
+    "7sharp5b9": ("7#5b9", "7(#5b9)", "7(#5,b9)", "7#5(b9)", "7b9#5", "7b9(#5)", "7(b9#5)"),
+}
+_QUALITY_BY_SUFFIX = {
+    suffix: quality for quality, suffixes in _EXACT_SUFFIXES.items() for suffix in suffixes
+}
+_ROOT_AND_SUFFIX = re.compile(r"([A-G][#b]?)(.*)")
 
 
-def exact_13b9_chart_voicings(slices):
-    """One batch query for documented, untransposed voicings in stored chart slices."""
-    roots_by_symbol = {}
+def documented_chart_voicings(slices):
+    """One batch query for documented, untransposed lesson shapes for chart chords.
+
+    Matches the written root spelling and the full quality suffix only. Returns
+    ``{symbol: [Voicing, ...]}``, lesson shapes before inversion exercises.
+    Each row gets ``is_exercise`` set for the template.
+    """
+    wanted = {}
     for slice_ in slices:
-        if slice_.chord_quality != "13b9":
-            continue
         symbol = slice_.target_chord_canonical
-        match = _FLAT_NINTH_THIRTEENTH.fullmatch(symbol)
-        if match:
-            roots_by_symbol[symbol] = match[1]
-    if not roots_by_symbol:
+        match = _ROOT_AND_SUFFIX.fullmatch(symbol or "")
+        if match and match[2] in _QUALITY_BY_SUFFIX:
+            wanted[symbol] = (match[1], _QUALITY_BY_SUFFIX[match[2]])
+    if not wanted:
         return {}
 
-    rows_by_root = {}
+    rows_by_key = {}
     for row in Voicing.objects.filter(
-        is_active=True, chord_quality="13b9", root__in=set(roots_by_symbol.values()),
-        tags__contains=["choice-13b9-collection", "exact-root-required"],
-    ).order_by("voicing_id"):
-        rows_by_root.setdefault(row.root, []).append(row)
-    return {symbol: rows_by_root.get(root, []) for symbol, root in roots_by_symbol.items()}
+        is_active=True,
+        root__in={root for root, _ in wanted.values()},
+        chord_quality__in={quality for _, quality in wanted.values()},
+        tags__contains=["documented-source-grip", "exact-root-required"],
+    ).exclude(tags__contains=["needs-human-fingering-check"]).order_by("voicing_id"):
+        row.is_exercise = "exercise-example-not-a-favorite" in row.tags
+        rows_by_key.setdefault((row.root, row.chord_quality), []).append(row)
+    for rows in rows_by_key.values():
+        rows.sort(key=lambda r: r.is_exercise)
+    return {symbol: rows_by_key.get(key, []) for symbol, key in wanted.items()}
 
 
-__all__ = ["exact_13b9_chart_voicings", "resolve_voicings_for_rule"]
+__all__ = ["documented_chart_voicings", "resolve_voicings_for_rule"]

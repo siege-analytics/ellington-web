@@ -16,7 +16,7 @@ from django.test import TestCase
 
 from apps.engine_rules.models import EngineRule, EngineRulesBundle
 from apps.styles.models import Master
-from apps.voicings.lookup import exact_13b9_chart_voicings, resolve_voicings_for_rule
+from apps.voicings.lookup import documented_chart_voicings, resolve_voicings_for_rule
 from apps.voicings.models import Voicing, VoicingBundle
 
 
@@ -192,13 +192,40 @@ class ExactDocumentedChartVoicingTests(TestCase):
         bundle = _make_voicing_bundle()
         known = _make_voicing(bundle, voicing_id="exact", chord_quality="13b9")
         known.root = "B"
-        known.tags = ["choice-13b9-collection", "exact-root-required"]
+        known.tags = ["documented-source-grip", "exact-root-required"]
         known.save(update_fields=["root", "tags"])
         generic = _make_voicing(bundle, voicing_id="generic", chord_quality="13b9")
         symbols = ("B13b9", "B13(b9)", "B13#9", "B13", "B7b9", "B7", "C13b9")
         slices = [augment(Slice(target_chord_canonical=s)) for s in symbols]
         with self.assertNumQueries(1):
-            matches = exact_13b9_chart_voicings(slices)
-        self.assertEqual(matches, {"B13b9": [known], "B13(b9)": [known], "C13b9": []})
+            matches = documented_chart_voicings(slices)
+        self.assertEqual(
+            {symbol: rows for symbol, rows in matches.items() if rows},
+            {"B13b9": [known], "B13(b9)": [known]},
+        )
         rule = SimpleNamespace(quality_binding=["13b9"], then_action={})
         self.assertEqual(list(resolve_voicings_for_rule(rule)), [generic])
+
+    def test_lesson_shapes_need_exact_symbol_and_list_exercises_last(self):
+        from apps.engine_rules.firing import Slice, augment
+
+        bundle = _make_voicing_bundle()
+
+        def add(voicing_id, *extra):
+            row = _make_voicing(bundle, voicing_id=voicing_id, chord_quality="min7")
+            row.root = "D"
+            row.tags = ["documented-source-grip", "exact-root-required", *extra]
+            row.save(update_fields=["root", "tags"])
+            return row
+
+        exercise = add("a-exercise", "exercise-example-not-a-favorite")
+        lesson = add("b-lesson")
+        add("c-unchecked", "needs-human-fingering-check")
+        symbols = ("Dm7", "Dmin7", "Dm7b5", "Dm7/G", "D7", "Em7")
+        matches = documented_chart_voicings(
+            [augment(Slice(target_chord_canonical=s)) for s in symbols]
+        )
+        self.assertEqual(matches["Dm7"], [lesson, exercise])
+        self.assertEqual(matches["Dmin7"], [lesson, exercise])
+        for symbol in ("Dm7b5", "Dm7/G", "D7", "Em7"):
+            self.assertFalse(matches.get(symbol))
