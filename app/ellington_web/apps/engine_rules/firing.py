@@ -56,7 +56,7 @@ _FAMILY_TO_SPECIFICS: dict[str, frozenset[str]] = {
         "minMaj7", "min7b5",
     }),
     "dom7": frozenset({
-        "dom7", "dom9", "dom11", "dom13",
+        "dom7", "dom9", "dom11", "dom13", "13b9", "13sharp9", "7sharp5b9",
         "dom7b5", "dom7#5", "dom7b9", "dom7#9", "dom7#11",
         "dom7sus4",
         "alt7",
@@ -112,6 +112,9 @@ def normalize_quality_token(token: str) -> str:
 # The regex deliberately allows optional parens around alterations so
 # "C7(b9)" augments the same as "C7b9".
 _QUALITY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
+    # min-maj7 (write before maj7 so "mMaj7" is not read as a major seventh)
+    (re.compile(r"(?i)m\(?maj7\)?$"), "minMaj7"),
+    (re.compile(r"(?i)minMaj7$"), "minMaj7"),
     # Maj7 + extensions (specific before less-specific)
     (re.compile(r"(?i)maj7\(?#11\)?$"), "maj7#11"),
     (re.compile(r"(?i)maj7\(?b5\)?$"), "maj7b5"),
@@ -119,9 +122,6 @@ _QUALITY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"(?i)maj(7)?add9$"), "maj9"),
     (re.compile(r"(?i)maj9$"), "maj9"),
     (re.compile(r"(?i)maj7$"), "maj7"),
-    # min-maj7 (write before plain min7 so "mMaj7" doesn't fall to min7)
-    (re.compile(r"(?i)m\(?maj7\)?$"), "minMaj7"),
-    (re.compile(r"(?i)minMaj7$"), "minMaj7"),
     # min7b5 / half-dim (write before plain min7)
     (re.compile(r"(?i)m7b5$"), "min7b5"),
     (re.compile(r"(?i)min7b5$"), "min7b5"),
@@ -131,6 +131,23 @@ _QUALITY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"(?i)dim$"), "dim"),
     (re.compile(r"^([A-G][#b]?)°7$"), "dim7"),
     (re.compile(r"^([A-G][#b]?)°$"), "dim"),
+    # Minor and 6/9 spellings run before the broad dominant suffixes, which
+    # would otherwise claim "Cm7" as dom7 and "C6/9" as dom9 (#292).
+    # "m" is case-sensitive on numbered forms so "CM7" is not read as minor.
+    (re.compile(r"(?:m|(?i:min))6/9$"), "min69"),
+    (re.compile(r"(?:m|(?i:min))69$"), "min69"),
+    (re.compile(r"(?:m|(?i:min))13$"), "min13"),
+    (re.compile(r"(?:m|(?i:min))11$"), "min11"),
+    (re.compile(r"(?:m|(?i:min))9$"), "min9"),
+    (re.compile(r"(?:m|(?i:min))7$"), "min7"),
+    (re.compile(r"(?i)6/9$"), "maj69"),
+    (re.compile(r"(?i)69$"), "maj69"),
+    # Dominant with both #5 and b9, before the +7, dom7b9 and bare-9 suffixes
+    # (#293). The token matches the plugin's voicing quality id.
+    (re.compile(
+        r"(?<!maj)(?:7(?:#5b9|\(#5,?b9\)|#5\(b9\)|b9#5|\(b9,?#5\)|b9\(#5\)"
+        r"|\+b9|\+\(b9\)|b9\+|\(b9\)\+)|(?:\+|aug)7(?:b9|\(b9\)))$"
+    ), "7sharp5b9"),
     # Aug
     (re.compile(r"(?i)aug7$"), "aug7"),
     (re.compile(r"(?i)\+7$"), "aug7"),
@@ -139,6 +156,9 @@ _QUALITY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     # Alt7 — author-facing shorthand
     (re.compile(r"(?i)7?alt$"), "alt7"),
     (re.compile(r"(?i)7\(alt\)$"), "alt7"),
+    # Full symbols keep altered 13s distinct from dom9 and other qualities.
+    (re.compile(r"^[A-G][#b]?13(?:b9|\(b9\))$"), "13b9"),
+    (re.compile(r"^[A-G][#b]?13(?:#9|\(#9\))$"), "13sharp9"),
     # Dominant family — extensions before plain
     (re.compile(r"(?i)7\(?b9\)?$"), "dom7b9"),
     (re.compile(r"(?i)7\(?#9\)?$"), "dom7#9"),
@@ -152,24 +172,12 @@ _QUALITY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"(?i)13$"), "dom13"),
     (re.compile(r"(?i)9$"), "dom9"),
     (re.compile(r"(?i)7$"), "dom7"),
-    # Minor (post min7b5 / minMaj7)
-    (re.compile(r"(?i)m6/9$"), "min69"),
-    (re.compile(r"(?i)m69$"), "min69"),
-    (re.compile(r"(?i)min13$"), "min13"),
-    (re.compile(r"(?i)m13$"), "min13"),
-    (re.compile(r"(?i)min11$"), "min11"),
-    (re.compile(r"(?i)m11$"), "min11"),
-    (re.compile(r"(?i)min9$"), "min9"),
-    (re.compile(r"(?i)m9$"), "min9"),
-    (re.compile(r"(?i)min7$"), "min7"),
-    (re.compile(r"(?i)m7$"), "min7"),
+    # Minor triads and sixths
     (re.compile(r"(?i)min6$"), "min6"),
     (re.compile(r"(?i)m6$"), "min6"),
     (re.compile(r"(?i)min$"), "min"),
     (re.compile(r"(?i)m$"), "min"),
     # Major (bare-root + extensions without "maj" prefix)
-    (re.compile(r"(?i)6/9$"), "maj69"),
-    (re.compile(r"(?i)69$"), "maj69"),
     (re.compile(r"(?i)6$"), "maj6"),
     # Sus (bare-number defaults to sus4 per §3)
     (re.compile(r"(?i)sus2$"), "sus2"),

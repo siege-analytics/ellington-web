@@ -55,6 +55,15 @@ class SlicerSingleSectionTests(TestCase):
             (3.0, "G7"),
         ])
 
+    def test_slices_recognize_altered_thirteenths(self):
+        expected = [("B13b9", "13b9"), ("B13#9", "13sharp9"),
+                    ("B13", "dom13"), ("B7b9", "dom7b9")]
+        _add_chords(self.A, measure_number=3, chords_at_beats=[
+            (float(beat), symbol) for beat, (symbol, _) in enumerate(expected, 1)
+        ])
+        actual = [(s.target_chord_canonical, s.chord_quality) for s in slices_for_song(self.song)]
+        self.assertEqual(actual[-len(expected):], expected)
+
     def test_emits_one_slice_per_chord_event(self):
         slices = list(slices_for_song(self.song))
         self.assertEqual(len(slices), 4)
