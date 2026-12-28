@@ -56,6 +56,18 @@ class ChordQualityAugmentationTests(TestCase):
         self.assertEqual(augment_chord_quality("C7alt"), "alt7")
         self.assertEqual(augment_chord_quality("Calt"), "alt7")
 
+    def test_altered_thirteenths_are_distinct_dominants(self):
+        expected = {
+            "B13b9": "13b9", "B13(b9)": "13b9", "C13b9": "13b9", "Bb13b9": "13b9",
+            "B13#9": "13sharp9", "B13(#9)": "13sharp9", "B13": "dom13",
+            "B7b9": "dom7b9", "B7": "dom7", "B9": "dom9",
+        }
+        for symbol, quality in expected.items():
+            with self.subTest(symbol=symbol):
+                self.assertEqual(augment_chord_quality(symbol), quality)
+                self.assertEqual(family_of(quality), "dom7")
+        self.assertNotEqual(augment_chord_quality("Bmaj13b9"), "13b9")
+
     def test_minor_family(self):
         self.assertEqual(augment_chord_quality("Cm7"), "min7")
         self.assertEqual(augment_chord_quality("Cmin7"), "min7")
@@ -64,6 +76,30 @@ class ChordQualityAugmentationTests(TestCase):
         self.assertEqual(augment_chord_quality("CmMaj7"), "minMaj7")
         self.assertEqual(augment_chord_quality("Cm7b5"), "min7b5")
         self.assertEqual(augment_chord_quality("Cø"), "min7b5")
+
+    def test_minor_extensions_are_not_read_as_dominants(self):
+        # ellington-web #292
+        expected = {
+            "Cm7": "min7", "Cmin7": "min7", "Am7": "min7", "Em7": "min7",
+            "Cm9": "min9", "Cmin9": "min9", "Cm11": "min11", "Cmin11": "min11",
+            "Cm13": "min13", "Cmin13": "min13", "Cm6/9": "min69", "C6/9": "maj69",
+            "Cm6": "min6", "C7": "dom7", "Cmaj7": "maj7", "Cm7b5": "min7b5",
+            "C7b5": "dom7b5", "Cdim7": "dim7",
+        }
+        for symbol, quality in expected.items():
+            with self.subTest(symbol=symbol):
+                self.assertEqual(augment_chord_quality(symbol), quality)
+
+    def test_sharp_five_flat_nine_spellings(self):
+        # ellington-web #293
+        for symbol in ("C7b9#5", "C7#5b9", "C7(b9#5)", "C7(#5b9)", "C7#5(b9)",
+                       "C7b9(#5)", "C7+b9", "C7b9+", "C+7b9"):
+            with self.subTest(symbol=symbol):
+                self.assertEqual(augment_chord_quality(symbol), "7sharp5b9")
+        self.assertEqual(family_of("7sharp5b9"), "dom7")
+        self.assertEqual(augment_chord_quality("C7b9"), "dom7b9")
+        self.assertEqual(augment_chord_quality("C7#5"), "dom7#5")
+        self.assertEqual(augment_chord_quality("C+7"), "aug7")
 
     def test_dim_aug_sus(self):
         self.assertEqual(augment_chord_quality("Cdim"), "dim")
@@ -96,6 +132,12 @@ class FamilyHierarchicalMatchingTests(TestCase):
     def _fires(self, binding, target_chord) -> bool:
         rule = {"rule_id": "test", "preference": 1, "quality_binding": binding, "when": {}}
         return fire(rule, self.s(target_chord)) is not None
+
+    def test_flat_ninth_thirteenth_rule_matches_only_its_quality(self):
+        self.assertTrue(self._fires(["13b9"], "B13b9"))
+        self.assertTrue(self._fires(["dom7"], "B13b9"))
+        for chord in ("B13#9", "B13", "B7b9", "B7", "B9"):
+            self.assertFalse(self._fires(["13b9"], chord), chord)
 
     def test_family_maj_matches_maj7(self):
         self.assertTrue(self._fires(["maj"], "Cmaj7"))

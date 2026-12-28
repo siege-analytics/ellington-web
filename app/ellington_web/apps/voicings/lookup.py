@@ -21,6 +21,7 @@ quality binding — we prefer a clean empty state to a false match.
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from django.db.models import Case, IntegerField, Q, QuerySet, When
@@ -52,7 +53,9 @@ def resolve_voicings_for_rule(rule: "EngineRule") -> QuerySet[Voicing]:
     for q in qualities:
         quality_filter |= Q(chord_quality__iexact=q)
 
-    qs = Voicing.objects.filter(quality_filter, is_active=True)
+    qs = Voicing.objects.filter(quality_filter, is_active=True).exclude(
+        tags__contains=["exact-root-required"]
+    )
 
     then_action = rule.then_action or {}
     family = then_action.get("voicing_family") or then_action.get(
@@ -94,4 +97,62 @@ def resolve_voicings_for_rule(rule: "EngineRule") -> QuerySet[Voicing]:
     return qs
 
 
-__all__ = ["resolve_voicings_for_rule"]
+# Full-symbol spellings per quality. Anything not listed (slash chords, added
+# alterations, unlisted shorthand) attaches no documented shape.
+_EXACT_SUFFIXES = {
+    "maj": ("",),
+    "min": ("m", "min"),
+    "maj6": ("6",),
+    "min6": ("m6", "min6"),
+    "maj7": ("maj7",),
+    "maj9": ("maj9",),
+    "add9": ("add9",),
+    "min7": ("m7", "min7"),
+    "min9": ("m9", "min9"),
+    "min11": ("m11", "min11"),
+    "min7b5": ("m7b5", "min7b5", "m7(b5)", "ø", "ø7"),
+    "dim7": ("dim7", "°7"),
+    "dom7": ("7",),
+    "dom9": ("9",),
+    "dom11": ("11",),
+    "dom13": ("13",),
+    "13b9": ("13b9", "13(b9)"),
+    "7sharp5b9": ("7#5b9", "7(#5b9)", "7(#5,b9)", "7#5(b9)", "7b9#5", "7b9(#5)", "7(b9#5)"),
+}
+_QUALITY_BY_SUFFIX = {
+    suffix: quality for quality, suffixes in _EXACT_SUFFIXES.items() for suffix in suffixes
+}
+_ROOT_AND_SUFFIX = re.compile(r"([A-G][#b]?)(.*)")
+
+
+def documented_chart_voicings(slices):
+    """One batch query for documented, untransposed lesson shapes for chart chords.
+
+    Matches the written root spelling and the full quality suffix only. Returns
+    ``{symbol: [Voicing, ...]}``, lesson shapes before inversion exercises.
+    Each row gets ``is_exercise`` set for the template.
+    """
+    wanted = {}
+    for slice_ in slices:
+        symbol = slice_.target_chord_canonical
+        match = _ROOT_AND_SUFFIX.fullmatch(symbol or "")
+        if match and match[2] in _QUALITY_BY_SUFFIX:
+            wanted[symbol] = (match[1], _QUALITY_BY_SUFFIX[match[2]])
+    if not wanted:
+        return {}
+
+    rows_by_key = {}
+    for row in Voicing.objects.filter(
+        is_active=True,
+        root__in={root for root, _ in wanted.values()},
+        chord_quality__in={quality for _, quality in wanted.values()},
+        tags__contains=["documented-source-grip", "exact-root-required"],
+    ).exclude(tags__contains=["needs-human-fingering-check"]).order_by("voicing_id"):
+        row.is_exercise = "exercise-example-not-a-favorite" in row.tags
+        rows_by_key.setdefault((row.root, row.chord_quality), []).append(row)
+    for rows in rows_by_key.values():
+        rows.sort(key=lambda r: r.is_exercise)
+    return {symbol: rows_by_key.get(key, []) for symbol, key in wanted.items()}
+
+
+__all__ = ["documented_chart_voicings", "resolve_voicings_for_rule"]

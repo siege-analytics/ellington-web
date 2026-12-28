@@ -177,6 +177,26 @@ class RuleDetailVoicingPreviewTests(TestCase):
             ).exists()
         )
 
+    def test_existing_pin_survives_when_no_longer_a_candidate(self):
+        rule = _make_rule(self.ebundle, self.master, quality_binding=["min7"])
+        pinned = _make_voicing(self.vbundle, voicing_id="old", chord_quality="min7")
+        _make_voicing(self.vbundle, voicing_id="new", chord_quality="min7")
+        PedagogueConfirmation.objects.create(
+            rule=rule, user=self.pedagogue, voicing=pinned, voicing_confirmed=True,
+        )
+        pinned.tags = ["exact-root-required"]
+        pinned.save(update_fields=["tags"])
+        self.client.force_login(self.pedagogue)
+        page = self.client.get(reverse("rule_review:rule_detail", args=[rule.pk]))
+        self.assertContains(page, f'value="{pinned.pk}"')
+        self.client.post(
+            reverse("rule_review:confirm_rule", args=[rule.pk]),
+            {"voicing_confirmed": "1", "voicing_id": str(pinned.pk)},
+        )
+        self.assertEqual(
+            PedagogueConfirmation.objects.get(rule=rule).voicing_id, pinned.pk,
+        )
+
     def test_confirm_allows_null_voicing_when_no_candidate(self):
         """Rule with no candidate voicings — confirmation still persists
         with voicing=None."""

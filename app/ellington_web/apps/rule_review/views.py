@@ -189,6 +189,11 @@ def rule_detail(request: HttpRequest, pk: int) -> HttpResponse:
     # indexing. Cap at 6 so a rule with an over-broad quality binding
     # doesn't render 30 diagrams.
     candidate_voicings = list(resolve_voicings_for_rule(rule)[:6])
+    # Keep an existing pin on the form even when the resolver no longer offers
+    # it, so saving another axis does not drop or swap it.
+    if my_confirmation and my_confirmation.voicing:
+        if my_confirmation.voicing not in candidate_voicings:
+            candidate_voicings.insert(0, my_confirmation.voicing)
     voicing_previews = [
         {
             "voicing": v,
@@ -270,6 +275,12 @@ def confirm_rule(request: HttpRequest, pk: int) -> HttpResponse:
             return redirect("rule_review:rule_detail", pk=pk)
         allowed_ids = set(
             resolve_voicings_for_rule(rule).values_list("pk", flat=True)
+        )
+        # Retaining one's own existing pin is always allowed.
+        allowed_ids.update(
+            PedagogueConfirmation.objects.filter(
+                rule=rule, user=request.user, voicing__isnull=False,
+            ).values_list("voicing_id", flat=True)
         )
         if voicing_pk not in allowed_ids:
             messages.error(

@@ -120,6 +120,17 @@
             <span>beat {{ slice.beat_in_measure }} · <code>{{ slice.chord_quality }}</code></span>
           </div>
 
+          {% if slice.documented_voicings %}
+            <details class="documented-voicings">
+              <summary>Documented voicings, exact root and quality, unranked ({{ slice.documented_voicings|length }})</summary>
+              <ul>
+                {% for voicing in slice.documented_voicings %}
+                  <li><a href="{% url 'voicings:voicing_detail' voicing.pk %}">{{ voicing.name }}</a>{% if voicing.is_exercise %} <em>(inversion exercise, not a pick)</em>{% endif %}{% if "chord-name-inferred" in voicing.tags %} <em>(chord name inferred)</em>{% endif %}</li>
+                {% endfor %}
+              </ul>
+            </details>
+          {% endif %}
+
           {% for token in slice.tokens %}
             {% with p=token.payload %}
               <article class="rule-token
