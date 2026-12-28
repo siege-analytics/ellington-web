@@ -17,9 +17,10 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.charts.models import ChordEvent, Measure, Section, Song
+from apps.charts.models import ChordEvent, Measure, Section, Song, Songbook, SongbookVisibility
 from apps.engine_rules.models import EngineRule, EngineRulesBundle
 from apps.styles.models import Master
+from apps.voicings.models import Voicing, VoicingBundle
 
 
 User = get_user_model()
@@ -133,6 +134,40 @@ class SongRuleFiresViewTests(TestCase):
         response = self.client.get(self.url)
         # The G7 slice's matched_dimensions should show chord_quality=dom7
         self.assertContains(response, "chord_quality=dom7")
+
+    def test_private_songbook_song_is_hidden_from_other_users(self):
+        owner = User.objects.create_user(
+            username="owner", password=secrets.token_urlsafe(16),
+        )
+        book = Songbook.objects.create(
+            slug="private-book", title="Private", owner=owner,
+            visibility=SongbookVisibility.PRIVATE,
+        )
+        self.song.songbook = book
+        self.song.save(update_fields=["songbook"])
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.client.force_login(owner)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    def test_documented_lesson_shape_is_linked_with_exercise_label(self):
+        bundle = VoicingBundle.objects.create(
+            plugin_commit_sha="c" * 40, source_url="https://example.invalid/v.json",
+            built_at=datetime(2026, 6, 24, tzinfo=timezone.utc),
+            total_voicings=1, raw_top_level={},
+        )
+        row = Voicing.objects.create(
+            bundle=bundle, voicing_id="dm7-lesson", name="Dm7 lesson grip",
+            chord_quality="min7", root="D", category="documented-source",
+            strings=6, tuning="", fret_number=5, visible_frets=4,
+            dots=[], mutes=[], open_strings=[], is_active=True,
+            tags=["documented-source-grip", "exact-root-required",
+                  "exercise-example-not-a-favorite"],
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertContains(response, reverse("voicings:voicing_detail", args=[row.pk]))
+        self.assertContains(response, "inversion exercise, not a pick")
 
     def test_404_on_missing_song(self):
         self.client.force_login(self.user)

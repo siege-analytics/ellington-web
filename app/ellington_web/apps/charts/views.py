@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseRedirect
+from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
@@ -477,8 +477,9 @@ def song_rule_fires(request, song_pk: int):
     from apps.engine_rules.firing import fire_all, rule_from_model
     from apps.engine_rules.models import EngineRule
     from apps.engine_rules.slicer import slices_for_song
-    from apps.voicings.lookup import exact_13b9_chart_voicings
+    from apps.voicings.lookup import documented_chart_voicings
     from .models import Song
+    from .permissions import can_access_songbook
 
     song = get_object_or_404(
         Song.objects.prefetch_related(
@@ -486,6 +487,14 @@ def song_rule_fires(request, song_pk: int):
         ),
         pk=song_pk,
     )
+    # Same read policy as Songbooks; the importer keeps access to their own
+    # import. 404 rather than 403, so existence does not leak.
+    imported_by_user = song.import_run and song.import_run.user_id == request.user.pk
+    if song.songbook and not imported_by_user:
+        if not can_access_songbook(request.user, song.songbook):
+            raise Http404
+    elif song.import_run and not imported_by_user and not song.songbook:
+        raise Http404
 
     rule_qs = (
         EngineRule.objects
@@ -506,7 +515,7 @@ def song_rule_fires(request, song_pk: int):
     total_fires = 0
 
     slices = list(slices_for_song(song))
-    exact_voicings = exact_13b9_chart_voicings(slices)
+    exact_voicings = documented_chart_voicings(slices)
     for slice_ in slices:
         documented = exact_voicings.get(slice_.target_chord_canonical, [])
         results = fire_all(rule_dicts, slice_)
