@@ -121,11 +121,14 @@
           </div>
 
           {% if slice.documented_voicings %}
-            <p class="documented-voicings">Documented voicings (exact root and quality, unranked):
-              {% for voicing in slice.documented_voicings %}
-                <a href="{% url 'voicings:voicing_detail' voicing.pk %}">{{ voicing.name }}</a>{% if not forloop.last %}; {% endif %}
-              {% endfor %}
-            </p>
+            <details class="documented-voicings">
+              <summary>Documented voicings, exact root and quality, unranked ({{ slice.documented_voicings|length }})</summary>
+              <ul>
+                {% for voicing in slice.documented_voicings %}
+                  <li><a href="{% url 'voicings:voicing_detail' voicing.pk %}">{{ voicing.name }}</a>{% if voicing.is_exercise %} <em>(inversion exercise, not a pick)</em>{% endif %}{% if "chord-name-inferred" in voicing.tags %} <em>(chord name inferred)</em>{% endif %}</li>
+                {% endfor %}
+              </ul>
+            </details>
           {% endif %}
 
           {% for token in slice.tokens %}
