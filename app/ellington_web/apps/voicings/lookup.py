@@ -21,6 +21,7 @@ quality binding — we prefer a clean empty state to a false match.
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from django.db.models import Case, IntegerField, Q, QuerySet, When
@@ -52,7 +53,9 @@ def resolve_voicings_for_rule(rule: "EngineRule") -> QuerySet[Voicing]:
     for q in qualities:
         quality_filter |= Q(chord_quality__iexact=q)
 
-    qs = Voicing.objects.filter(quality_filter, is_active=True)
+    qs = Voicing.objects.filter(quality_filter, is_active=True).exclude(
+        tags__contains=["exact-root-required"]
+    )
 
     then_action = rule.then_action or {}
     family = then_action.get("voicing_family") or then_action.get(
@@ -94,4 +97,29 @@ def resolve_voicings_for_rule(rule: "EngineRule") -> QuerySet[Voicing]:
     return qs
 
 
-__all__ = ["resolve_voicings_for_rule"]
+_FLAT_NINTH_THIRTEENTH = re.compile(r"([A-G][#b]?)13(?:b9|\(b9\))")
+
+
+def exact_13b9_chart_voicings(slices):
+    """One batch query for documented, untransposed voicings in stored chart slices."""
+    roots_by_symbol = {}
+    for slice_ in slices:
+        if slice_.chord_quality != "13b9":
+            continue
+        symbol = slice_.target_chord_canonical
+        match = _FLAT_NINTH_THIRTEENTH.fullmatch(symbol)
+        if match:
+            roots_by_symbol[symbol] = match[1]
+    if not roots_by_symbol:
+        return {}
+
+    rows_by_root = {}
+    for row in Voicing.objects.filter(
+        is_active=True, chord_quality="13b9", root__in=set(roots_by_symbol.values()),
+        tags__contains=["choice-13b9-collection", "exact-root-required"],
+    ).order_by("voicing_id"):
+        rows_by_root.setdefault(row.root, []).append(row)
+    return {symbol: rows_by_root.get(root, []) for symbol, root in roots_by_symbol.items()}
+
+
+__all__ = ["exact_13b9_chart_voicings", "resolve_voicings_for_rule"]

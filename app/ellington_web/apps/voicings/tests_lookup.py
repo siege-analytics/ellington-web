@@ -10,12 +10,13 @@ Resolver contract:
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 from django.test import TestCase
 
 from apps.engine_rules.models import EngineRule, EngineRulesBundle
 from apps.styles.models import Master
-from apps.voicings.lookup import resolve_voicings_for_rule
+from apps.voicings.lookup import exact_13b9_chart_voicings, resolve_voicings_for_rule
 from apps.voicings.models import Voicing, VoicingBundle
 
 
@@ -182,3 +183,22 @@ class ResolveVoicingsForRuleTests(TestCase):
         self.assertEqual(
             {r.pk for r in results}, {v_maj.pk, v_min.pk},
         )
+
+
+class ExactDocumentedChartVoicingTests(TestCase):
+    def test_only_exact_b13b9_rows_and_no_rootless_context_leak(self):
+        from apps.engine_rules.firing import Slice, augment
+
+        bundle = _make_voicing_bundle()
+        known = _make_voicing(bundle, voicing_id="exact", chord_quality="13b9")
+        known.root = "B"
+        known.tags = ["choice-13b9-collection", "exact-root-required"]
+        known.save(update_fields=["root", "tags"])
+        generic = _make_voicing(bundle, voicing_id="generic", chord_quality="13b9")
+        symbols = ("B13b9", "B13(b9)", "B13#9", "B13", "B7b9", "B7", "C13b9")
+        slices = [augment(Slice(target_chord_canonical=s)) for s in symbols]
+        with self.assertNumQueries(1):
+            matches = exact_13b9_chart_voicings(slices)
+        self.assertEqual(matches, {"B13b9": [known], "B13(b9)": [known], "C13b9": []})
+        rule = SimpleNamespace(quality_binding=["13b9"], then_action={})
+        self.assertEqual(list(resolve_voicings_for_rule(rule)), [generic])
