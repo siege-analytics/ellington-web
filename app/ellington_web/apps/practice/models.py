@@ -807,6 +807,13 @@ class TeacherStudent(models.Model):
                 condition=models.Q(ended_at__isnull=True),
                 name="teacherstudent_active_unique",
             ),
+            # Postgres treats NULLs as distinct, so the constraint above
+            # does not cover relationships without a studio.
+            models.UniqueConstraint(
+                fields=["teacher", "student"],
+                condition=models.Q(ended_at__isnull=True, studio__isnull=True),
+                name="teacherstudent_active_global_unique",
+            ),
             models.CheckConstraint(
                 condition=~models.Q(teacher=models.F("student")),
                 name="teacherstudent_no_self_teach",
