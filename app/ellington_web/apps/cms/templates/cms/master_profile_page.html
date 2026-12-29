@@ -12,9 +12,10 @@
 <h1>{{ page.master.name }}</h1>
 <p class="meta">{{ page.intro|default:page.master.summary }}</p>
 
+{% include "rule_review/_rule_token_styles.html" %}
 <div class="master-body">
   {% for block in page.body %}
-    {{ block }}
+    {% include_block block %}
   {% endfor %}
 </div>
 

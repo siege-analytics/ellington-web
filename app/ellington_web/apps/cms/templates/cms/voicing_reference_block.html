@@ -1,0 +1,10 @@
+{% if not signed_in %}
+  <p class="meta corpus-reference"><a href="{% url 'login' %}">Sign in</a> to see this voicing.</p>
+{% elif voicing %}
+  <figure class="voicing-reference">
+    {{ svg }}
+    <figcaption><a href="{% url 'voicings:voicing_detail' voicing.pk %}">{{ voicing.name }}</a> · {{ voicing.chord_quality }}</figcaption>
+  </figure>
+{% else %}
+  <p class="meta corpus-reference">This voicing is no longer in the active corpus.</p>
+{% endif %}

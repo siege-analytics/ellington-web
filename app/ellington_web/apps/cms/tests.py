@@ -80,8 +80,11 @@ class SharedShellTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="ellington-nav"')
 
-    # Voicings shell test lands as a follow-up once apps.voicings
-    # merges (PR #188). This branch doesn't have apps.voicings.
+    def test_voicings_carries_shell(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("voicings:voicing_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="ellington-nav"')
 
 
 # ---------------------------------------------------------------------------
@@ -225,3 +228,18 @@ class MastersSeedMigrationTests(TestCase):
     def test_masters_and_login_pages_render(self):
         for url in ("/masters/", "/masters/joe-pass/", "/accounts/login/"):
             self.assertEqual(self.client.get(url).status_code, 200, url)
+
+
+class SignOutLinkTests(TestCase):
+    """The shared nav must actually sign the user out (Django 5 is POST-only)."""
+
+    def test_nav_posts_to_logout(self):
+        user = User.objects.create_user(
+            username="leaver", password=secrets.token_urlsafe(16),
+        )
+        self.client.force_login(user)
+        response = self.client.get(reverse("voicings:voicing_list"))
+        self.assertContains(response, 'method="post" action="/accounts/logout/"')
+        self.assertEqual(self.client.get("/accounts/logout/").status_code, 405)
+        # A multi-line {# #} comment renders as page text.
+        self.assertNotContains(response, "smoke-test marker")
