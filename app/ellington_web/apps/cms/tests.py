@@ -24,8 +24,8 @@ class WagtailAdminMountTests(TestCase):
 
     def test_cms_root_resolves(self):
         match = resolve("/cms/")
-        # Wagtail mounts its admin under the 'wagtailadmin' namespace.
-        self.assertIn("wagtailadmin", match.namespaces or [match.namespace])
+        # Wagtail names its admin routes rather than namespacing them.
+        self.assertEqual(match.url_name, "wagtailadmin_home")
 
 
 class DjangoRoutesNotShadowedTests(TestCase):

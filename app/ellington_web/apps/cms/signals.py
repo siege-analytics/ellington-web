@@ -31,24 +31,25 @@ User = get_user_model()
 log = logging.getLogger(__name__)
 
 
+@receiver(post_init, sender=UserProfile)
+def stash_initial_is_pedagogue(sender, instance, **kwargs):
+    """Own stash: apps.core's audit handler runs first and overwrites
+    its ``_initial_role_values`` before this module's post_save fires."""
+    if instance.pk is not None:
+        instance._cms_initial_is_pedagogue = instance.is_pedagogue
+
+
 @receiver(post_save, sender=UserProfile)
-def sync_pedagogue_wagtail_group(sender, instance, **kwargs):
-    """Add / remove the user from the Pedagogue Wagtail Group.
-
-    Pulls the initial value stashed by ``apps.core.signals``'s
-    ``stash_initial_role_values`` post_init handler. If
-    ``is_pedagogue`` flipped, mutate Group membership accordingly.
-    """
-    initial = getattr(instance, "_initial_role_values", None)
-    if initial is None:
-        # First load before post_init ran, or a no-pk save path. Defer
-        # to the next save — keeps the signal idempotent without
-        # forcing a Group lookup on every save call.
-        return
-
-    old = initial.get("is_pedagogue")
+def sync_pedagogue_wagtail_group(sender, instance, created, **kwargs):
+    """Add / remove the user from the Pedagogue Wagtail Group when
+    ``is_pedagogue`` flips, or when a profile is created with it set."""
     new = instance.is_pedagogue
-    if old == new:
+    if created:
+        old = False
+    else:
+        old = getattr(instance, "_cms_initial_is_pedagogue", None)
+    instance._cms_initial_is_pedagogue = new
+    if old is None or old == new:
         return
 
     try:
