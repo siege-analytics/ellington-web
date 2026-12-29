@@ -21,7 +21,9 @@ quality binding — we prefer a clean empty state to a false match.
 
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from django.db.models import Case, IntegerField, Q, QuerySet, When
@@ -30,6 +32,30 @@ from apps.voicings.models import Voicing
 
 if TYPE_CHECKING:
     from apps.engine_rules.models import EngineRule
+
+
+# Synced copy of the plugin's plugin/data/chord-qualities.json (plugin#659).
+# Edit it there, not here.
+_VOCABULARY = json.loads(
+    (Path(__file__).parent / "chord_qualities.json").read_text(encoding="utf-8")
+)
+# Family tokens that only exist as families. "dom7" is also a chord quality of
+# its own, so a dom7 rule keeps matching plain dominant sevenths only.
+_EXPANDABLE_FAMILIES = ("maj", "min", "dim", "aug")
+
+
+def quality_spellings(token: str) -> set[str]:
+    """Every catalog spelling a rule's quality token should match."""
+    aliases = _VOCABULARY["aliases"]
+    canonical = next(
+        (name for name, spellings in aliases.items() if token in spellings), token
+    )
+    names = {canonical}
+    if canonical in _EXPANDABLE_FAMILIES:
+        names.update(_VOCABULARY["families"][canonical])
+    for name in list(names):
+        names.update(aliases.get(name, ()))
+    return names
 
 
 def resolve_voicings_for_rule(rule: "EngineRule") -> QuerySet[Voicing]:
@@ -50,8 +76,9 @@ def resolve_voicings_for_rule(rule: "EngineRule") -> QuerySet[Voicing]:
     # Case-insensitive quality match — plugin schema is free-text
     # so we normalize both sides.
     quality_filter = Q()
-    for q in qualities:
-        quality_filter |= Q(chord_quality__iexact=q)
+    for token in qualities:
+        for spelling in quality_spellings(token):
+            quality_filter |= Q(chord_quality__iexact=spelling)
 
     qs = Voicing.objects.filter(quality_filter, is_active=True).exclude(
         tags__contains=["exact-root-required"]
