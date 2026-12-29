@@ -60,6 +60,13 @@ services:
     networks:
       - geodjango_network
     command: sh -c "/opt/venv/bin/daphne -b 0.0.0.0 -p 8000 ellington_web.asgi:application"
+    # Unhealthy while migrations are pending (#215).
+    healthcheck:
+      test: ["CMD", "/opt/venv/bin/python", "manage.py", "preflight_check"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 120s
 
   nginx:
     build:
