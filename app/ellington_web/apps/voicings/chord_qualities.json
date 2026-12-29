@@ -1,0 +1,24 @@
+{
+  "schema_version": "1",
+  "about": "One chord-quality vocabulary for the plugin, the engine rules and Ellington. Keys are canonical names; aliases are other spellings already used in data. A family name in a rule matches every quality in that family. \"any\" matches everything.",
+  "families": {
+    "maj": ["maj", "add9", "maj6", "maj69", "maj7", "maj9", "maj13", "maj7#11", "maj7b5", "maj7#5"],
+    "min": ["min", "min6", "min69", "min7", "min9", "min11", "min13", "minMaj7", "minMaj9", "min7b5"],
+    "dom7": ["dom7", "dom9", "dom11", "dom13", "13b9", "13sharp9", "13sus4", "7b5b9", "7b5sharp9", "7sharp5b9", "7sharp5sharp9", "dom7b5", "dom7#5", "dom7b9", "dom7#9", "dom7#11", "dom7b13", "dom7sus4", "9sus4", "7b9sus4", "alt7"],
+    "dim": ["dim", "dim7"],
+    "aug": ["aug", "aug7", "augMaj7"],
+    "sus": ["sus2", "sus4"],
+    "quartal": ["quartal"]
+  },
+  "aliases": {
+    "dom7b5": ["dom7flat5"],
+    "dom7#5": ["dom7sharp5"],
+    "dom7#9": ["dom7sharp9"],
+    "dom7#11": ["dom7sharp11"],
+    "alt7": ["dom7alt"],
+    "maj7#5": ["maj7sharp5"],
+    "maj7#11": ["maj7sharp11"],
+    "minMaj7": ["min-maj7"],
+    "minMaj9": ["min-maj9"]
+  }
+}
