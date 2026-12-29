@@ -72,8 +72,8 @@ class PracticeSessionForm(forms.Form):
         queryset=SoundBank.objects.filter(is_active=True),
         required=False,
         label="Sound bank (for backing render)",
-        help_text="Pick a discovered SoundBank to render a canonical "
-        "backing track for this session. Leave blank to skip it.",
+        help_text="Pick one to render a backing track for this session, "
+        "or leave blank to skip it. MuseScore's own sound is used for now.",
     )
     notes = forms.CharField(
         widget=forms.Textarea(attrs={"rows": 3}),
