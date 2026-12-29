@@ -45,8 +45,9 @@ RUN mkdir -p /usr/share/applications /usr/share/desktop-directories /usr/share/m
     && rm -rf /var/lib/apt/lists/*
 
 # MuseScore Studio — needed for .mscz CLI round-trips (#73). Distributed
-# as an AppImage only; we extract it (no FUSE in containers) and symlink
-# the AppRun entrypoint to a stable name omr-leadsheet shells out to.
+# as an AppImage only; we extract it (no FUSE in containers) and wrap
+# the AppRun entrypoint in a script omr-leadsheet shells out to. MuseScore
+# loads the xcb driver even for CLI export, so it runs under xvfb-run.
 ARG MUSESCORE_VERSION=4.7.3
 ARG MUSESCORE_BUILD=260608135
 ADD https://github.com/musescore/MuseScore/releases/download/v${MUSESCORE_VERSION}/MuseScore-Studio-${MUSESCORE_VERSION}.${MUSESCORE_BUILD}-x86_64.AppImage \
@@ -57,7 +58,8 @@ RUN dd if=/dev/zero of=/tmp/mscore.AppImage bs=1 count=3 seek=8 conv=notrunc \
     && chmod +x /tmp/mscore.AppImage \
     && cd /opt && /tmp/mscore.AppImage --appimage-extract \
     && mv squashfs-root mscore \
-    && ln -s /opt/mscore/AppRun /usr/local/bin/mscore4portable \
+    && printf '#!/bin/sh\nexec xvfb-run -a /opt/mscore/AppRun "$@"\n' > /usr/local/bin/mscore4portable \
+    && chmod +x /usr/local/bin/mscore4portable \
     && rm /tmp/mscore.AppImage
 
 # System libraries the extracted MuseScore AppImage links against but does
@@ -68,6 +70,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libgtk-3-0t64 libatk1.0-0t64 libharfbuzz0b libfontconfig1 libfreetype6 \
         libasound2t64 libpipewire-0.3-0t64 libnss3 \
         libgmp10 libgpg-error0 libcom-err2 zlib1g \
+        xvfb xauth libxcb-cursor0 libjack-jackd2-0 \
     && rm -rf /var/lib/apt/lists/*
 
 # OCR + PDF + image processing. omr-leadsheet uses pdftoppm to render
