@@ -204,3 +204,20 @@ class PedagogueSubtreeRestrictionTests(TestCase):
             self.skipTest("access_admin permission not installed")
 
         self.assertIn(access_admin, group.permissions.all())
+
+
+class MastersSeedMigrationTests(TestCase):
+    """cms.0004 builds the page tree with historical models."""
+
+    def test_seeded_pages_form_a_valid_tree(self):
+        from wagtail.models import Page
+
+        from apps.cms.models import MasterProfilePage, MastersIndexPage
+
+        index = MastersIndexPage.objects.get(slug="masters")
+        profile = MasterProfilePage.objects.get(slug="joe-pass")
+        self.assertEqual(index.depth, 2)
+        self.assertEqual(profile.get_parent().pk, index.pk)
+        self.assertEqual(profile.url_path, "/masters/joe-pass/")
+        self.assertEqual(profile.master.slug, "joe-pass")
+        self.assertEqual(Page.find_problems(), ([], [], [], [], []))
