@@ -120,6 +120,7 @@ COPY docker/styles/Siege_Jazz_Style.mss /opt/ellington/styles/Siege_Jazz_Style.m
 ENV ELLINGTON_OMR_AUDIVERIS_BIN=/opt/audiveris/bin/Audiveris \
     QT_QPA_PLATFORM=offscreen \
     ELLINGTON_OMR_MSCORE_BIN=/usr/local/bin/mscore4portable \
+    ELLINGTON_MSCORE_BIN=/usr/local/bin/mscore4portable \
     ELLINGTON_OMR_STYLE_FILE=/opt/ellington/styles/Siege_Jazz_Style.mss \
     ELLINGTON_OMR_VLM_ENABLED=0 \
     ELLINGTON_OMR_VLM_BACKEND=ollama \
