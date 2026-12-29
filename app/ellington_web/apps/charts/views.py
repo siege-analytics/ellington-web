@@ -168,7 +168,8 @@ def _build_page_rows(chart_import: ChartImport) -> list[dict]:
             page_to_song[int(idx)] = song
 
     rows = []
-    for page_idx in range(chart_import.page_count):
+    # Page keys are 1-based: that is what the orchestrator writes.
+    for page_idx in range(1, chart_import.page_count + 1):
         key = str(page_idx)
         warnings = page_warnings.get(key, [])
         failure = page_failures.get(key)
