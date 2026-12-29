@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from django.contrib import admin
 
-from .models import Voicing, VoicingBundle
+from .models import Voicing, VoicingBundle, VoicingConfirmation
 
 
 @admin.register(VoicingBundle)
@@ -34,3 +34,18 @@ class VoicingAdmin(admin.ModelAdmin):
     list_filter = ("chord_quality", "category", "is_active", "bundle")
     search_fields = ("voicing_id", "name", "chord_quality")
     raw_id_fields = ("bundle",)
+
+
+@admin.register(VoicingConfirmation)
+class VoicingConfirmationAdmin(admin.ModelAdmin):
+    list_display = (
+        "voicing_name",
+        "shape_judgement",
+        "name_judgement",
+        "suggested_name",
+        "user",
+        "updated_at",
+    )
+    list_filter = ("shape_judgement", "name_judgement")
+    search_fields = ("voicing_id", "voicing_name", "suggested_name", "note")
+    raw_id_fields = ("user",)

@@ -1,4 +1,6 @@
 from django.contrib import admin
+from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import UserAdmin
 
 from .models import (
     AccountDeletionAudit,
@@ -107,3 +109,28 @@ class RolePromotionAuditAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+User = get_user_model()
+
+admin.site.unregister(User)
+
+
+@admin.register(User)
+class EllingtonUserAdmin(UserAdmin):
+    """Django's user admin plus one step to make someone an advisor."""
+
+    actions = ["mark_as_pedagogue"]
+
+    @admin.action(
+        description="Make Pedagogue (advisor who can confirm voicings and rules)",
+        permissions=["change"],
+    )
+    def mark_as_pedagogue(self, request, queryset):
+        for user in queryset:
+            UserProfile.objects.get_or_create(user=user)
+            # Re-read so the role-change signals see the old value.
+            profile = UserProfile.objects.get(user=user)
+            profile.is_pedagogue = True
+            profile.save()
+        self.message_user(request, f"{len(queryset)} user(s) can now confirm.")
