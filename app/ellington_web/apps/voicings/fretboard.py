@@ -7,6 +7,7 @@ and so search engines / cached HTML carry the diagrams.
 Phase 2 ships the minimum-viable render: strings as vertical lines,
 visible frets as horizontal lines, fingered dots as filled circles,
 mutes as ``×`` glyphs above the nut, open strings as ``○`` glyphs.
+A string with neither a dot nor an open mark is shown muted.
 Phase 2b will add fingering numbers and chord-tone coloring.
 
 The geometry follows the plugin's QML convention:
@@ -45,6 +46,14 @@ def render_svg(
     inner_w = width - 2 * pad_x
     inner_h = height - 2 * pad_y
     string_step = inner_w / (strings - 1)
+
+    # Some rows put a dot just below their window: grow it, up to a hand
+    # span, so the note is drawn. Wilder values are still skipped.
+    dots = list(dots)
+    visible_frets = max(
+        [visible_frets]
+        + [f for f in (d.get("fret") or 0 for d in dots) if f <= 8]
+    )
     fret_step = inner_h / visible_frets
 
     parts: list[str] = [
@@ -94,7 +103,11 @@ def render_svg(
 
     # Mutes (×) and opens (○) above the nut
     glyph_y = nut_y - 8
-    for s in mutes:
+    # A string with no dot and no open mark is not played. Many rows leave
+    # those out of ``mutes``, so mark every such string.
+    sounding = {d.get("string") for d in dots} | set(open_strings)
+    muted = set(mutes) | (set(range(1, strings + 1)) - sounding)
+    for s in sorted(muted):
         if 1 <= s <= strings:
             parts.append(
                 f'<text x="{string_x(s)}" y="{glyph_y}" '
