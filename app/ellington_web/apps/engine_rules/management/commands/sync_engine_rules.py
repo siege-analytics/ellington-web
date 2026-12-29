@@ -143,6 +143,11 @@ class Command(BaseCommand):
             ),
         )
         parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="Load, validate and report what would change; write nothing.",
+        )
+        parser.add_argument(
             "--force",
             action="store_true",
             help=(
@@ -183,20 +188,38 @@ class Command(BaseCommand):
             self._validate_manifest(manifest)
             rules_by_path = _load_rules_files(tar)
 
-        bundle = self._upsert_bundle(manifest)
-        prior_active_pks = set(
-            EngineRule.objects.filter(is_active=True).values_list("pk", flat=True)
-        )
-        upserted_pks = self._upsert_rules(bundle, manifest, rules_by_path)
-        # Sanity guard — refuse a sync that would deactivate more
-        # than 50% of prior-active rules unless --force. Catches the
-        # accidental empty-bundle scenario; legitimate large corpus
-        # restructures still possible with explicit override.
-        # Plugin agent Q3 ask on PR #99.
-        self._guard_against_mass_deactivation(
-            prior_active_pks, upserted_pks, force=options.get("force", False)
-        )
-        deactivated = self._deactivate_missing(prior_active_pks, upserted_pks)
+        # One transaction: a refused or failed sync leaves nothing behind,
+        # and a dry run is the real sync rolled back.
+        dry_run = options.get("dry_run", False)
+        with transaction.atomic():
+            existing_pks = set(EngineRule.objects.values_list("pk", flat=True))
+            bundle = self._upsert_bundle(manifest)
+            prior_active_pks = set(
+                EngineRule.objects.filter(is_active=True).values_list(
+                    "pk", flat=True
+                )
+            )
+            upserted_pks = self._upsert_rules(bundle, manifest, rules_by_path)
+            # Sanity guard — refuse a sync that would deactivate more
+            # than 50% of prior-active rules unless --force. Catches the
+            # accidental empty-bundle scenario; legitimate large corpus
+            # restructures still possible with explicit override.
+            # Plugin agent Q3 ask on PR #99.
+            self._guard_against_mass_deactivation(
+                prior_active_pks, upserted_pks, force=options.get("force", False)
+            )
+            deactivated = self._deactivate_missing(prior_active_pks, upserted_pks)
+            if dry_run:
+                transaction.set_rollback(True)
+
+        if dry_run:
+            added = len(upserted_pks - existing_pks)
+            self.stdout.write(
+                f"DRY RUN, nothing written: bundle={bundle.bundle_version} "
+                f"({bundle.plugin_commit_sha[:8]}) would add {added} rules, "
+                f"update {len(upserted_pks) - added}, deactivate {deactivated}."
+            )
+            return
 
         self.stdout.write(
             self.style.SUCCESS(
