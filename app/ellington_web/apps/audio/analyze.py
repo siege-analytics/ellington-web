@@ -98,8 +98,8 @@ def generate_verdicts(self, recording_id: int) -> int:
     recording.save(update_fields=["analysis_status"])
 
     try:
-        user_path = user_path_for(recording.file_ref)
-        canon_path = backing_path_for(backing.audio_ref)
+        user_path = Path(user_path_for(recording.file_ref))
+        canon_path = Path(backing_path_for(backing.audio_ref))
 
         alignment = align_recording(user_path, canon_path)
         pitch_trace = extract_pitch_trace(Path(user_path))
