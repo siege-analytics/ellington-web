@@ -14,11 +14,14 @@ inline loop here is a candidate to swap to the helper for consistency.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Prefetch
 from django.http import (
     HttpRequest,
+    Http404,
     HttpResponse,
     HttpResponseForbidden,
     HttpResponseRedirect,
@@ -27,9 +30,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
+from apps.audio.storage import absolute_path_for as backing_path
+from apps.audio.tasks import dispatch_backing_render
 from apps.charts.models import ChordEvent, Measure, Section
 
 from .forms import PracticeSessionForm
+from .media import audio_response
+from .permissions import can_access_recording
+from .storage import absolute_path_for as recording_path
 from .models import PracticeSession, Recording
 from .tasks import dispatch_analysis
 
@@ -78,6 +86,7 @@ def session_new(request: HttpRequest) -> HttpResponse:
                 request,
                 f"created session {session.id}; recording uploaded",
             )
+            _say_backing(request, getattr(form, "backing_requested", None))
             return redirect("practice:session_detail", pk=session.id)
     else:
         form = PracticeSessionForm(initial_song_id=initial_song_id_int)
@@ -169,6 +178,60 @@ def session_detail(request: HttpRequest, pk: int) -> HttpResponse:
             "recording_verdict_summary": recording_verdict_summary,
         },
     )
+
+
+def _say_backing(request: HttpRequest, queued: bool | None) -> None:
+    if queued:
+        messages.info(
+            request,
+            "Making the backing track. Reload this page in a minute.",
+        )
+    elif queued is False:
+        messages.warning(
+            request,
+            "Could not start the backing track. Try the button again later.",
+        )
+
+
+@login_required
+@require_POST
+def session_make_backing(request: HttpRequest, pk: int) -> HttpResponseRedirect:
+    session = get_object_or_404(
+        PracticeSession.objects.select_related("song"),
+        pk=pk, user=request.user, song__isnull=False,
+    )
+    _say_backing(request, dispatch_backing_render(session))
+    return redirect("practice:session_detail", pk=session.pk)
+
+
+@login_required
+def session_backing_audio(request: HttpRequest, pk: int) -> HttpResponse:
+    session = get_object_or_404(
+        PracticeSession.objects.select_related("backing_track"),
+        pk=pk, user=request.user,
+    )
+    track = session.backing_track
+    if track is None or not track.audio_ref:
+        raise Http404("no backing track")
+    try:
+        path = backing_path(track.audio_ref)
+    except ValueError:
+        raise Http404("no backing track")
+    return audio_response(request, path)
+
+
+@login_required
+def recording_audio(request: HttpRequest, recording_pk: int) -> HttpResponse:
+    recording = get_object_or_404(
+        Recording.objects.select_related("session"), pk=recording_pk,
+    )
+    if not can_access_recording(request.user, recording):
+        raise Http404("no such recording")
+    try:
+        path = recording_path(recording.file_ref)
+    except ValueError:
+        raise Http404("no such recording")
+    return audio_response(request, Path(path))
 
 
 @login_required
