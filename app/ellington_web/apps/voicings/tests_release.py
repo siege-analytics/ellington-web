@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from io import StringIO
 from unittest import mock
 
 from django.core.management import CommandError, call_command
@@ -59,3 +60,18 @@ class ReleaseSyncTests(TestCase):
     def test_engine_rules_tag_is_refused(self):
         with self.assertRaises(CommandError):
             call_command("sync_voicings", release="engine-rules-v0.4.0")
+
+
+class DryRunTests(TestCase):
+    def test_reports_and_writes_nothing(self):
+        out = StringIO()
+        data = _library("a" * 40)
+        with mock.patch.object(Command, "_fetch", lambda self, url: (
+            hashlib.sha256(data).hexdigest().encode()
+            if url.endswith(".sha256") else data
+        )):
+            call_command(
+                "sync_voicings", release="library-v1", dry_run=True, stdout=out,
+            )
+        self.assertIn("would add 1 voicings, remove 0", out.getvalue())
+        self.assertFalse(VoicingBundle.objects.exists())
