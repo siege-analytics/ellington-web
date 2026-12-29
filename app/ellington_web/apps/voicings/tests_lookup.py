@@ -229,3 +229,28 @@ class ExactDocumentedChartVoicingTests(TestCase):
         self.assertEqual(matches["Dmin7"], [lesson, exercise])
         for symbol in ("Dm7b5", "Dm7/G", "D7", "Em7"):
             self.assertFalse(matches.get(symbol))
+
+
+class SharedQualityVocabularyTests(TestCase):
+    def test_rule_spellings_find_catalog_spellings(self):
+        bundle = _make_voicing_bundle()
+        alt = _make_voicing(bundle, voicing_id="alt", chord_quality="dom7alt")
+        minmaj = _make_voicing(bundle, voicing_id="mm", chord_quality="min-maj7")
+        dim7 = _make_voicing(bundle, voicing_id="dim", chord_quality="dim7")
+        _make_voicing(bundle, voicing_id="dom9", chord_quality="dom9")
+
+        def found(token):
+            rule = SimpleNamespace(quality_binding=[token], then_action={})
+            return list(resolve_voicings_for_rule(rule))
+
+        self.assertEqual(found("alt7"), [alt])
+        self.assertEqual(found("minMaj7"), [minmaj])
+        self.assertEqual(found("dim"), [dim7])
+        self.assertEqual(found("dom7"), [])
+
+    def test_every_parser_quality_is_in_the_vocabulary(self):
+        from apps.engine_rules.firing import _QUALITY_PATTERNS
+        from apps.voicings.lookup import _VOCABULARY
+
+        known = {q for names in _VOCABULARY["families"].values() for q in names}
+        self.assertEqual(sorted({q for _, q in _QUALITY_PATTERNS} - known), [])
