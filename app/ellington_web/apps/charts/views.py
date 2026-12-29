@@ -233,6 +233,17 @@ def add_chart_comment(request):
     else:
         chord_event = get_object_or_404(ChordEvent, pk=chord_event_id)
 
+    from .permissions import can_access_song
+
+    if section is not None:
+        anchored_song = section.song
+    elif chord_event is not None:
+        anchored_song = chord_event.measure.section.song
+    else:
+        anchored_song = song
+    if not can_access_song(request.user, anchored_song):
+        raise Http404
+
     parent_id_raw = (request.POST.get("parent_id") or "").strip()
     parent = None
     if parent_id_raw:
@@ -480,7 +491,7 @@ def song_rule_fires(request, song_pk: int):
     from apps.engine_rules.slicer import slices_for_song
     from apps.voicings.lookup import documented_chart_voicings
     from .models import Song
-    from .permissions import can_access_songbook
+    from .permissions import can_access_song
 
     song = get_object_or_404(
         Song.objects.prefetch_related(
@@ -488,13 +499,8 @@ def song_rule_fires(request, song_pk: int):
         ),
         pk=song_pk,
     )
-    # Same read policy as Songbooks; the importer keeps access to their own
-    # import. 404 rather than 403, so existence does not leak.
-    imported_by_user = song.import_run and song.import_run.user_id == request.user.pk
-    if song.songbook and not imported_by_user:
-        if not can_access_songbook(request.user, song.songbook):
-            raise Http404
-    elif song.import_run and not imported_by_user and not song.songbook:
+    # 404 rather than 403, so existence does not leak.
+    if not can_access_song(request.user, song):
         raise Http404
 
     rule_qs = (
