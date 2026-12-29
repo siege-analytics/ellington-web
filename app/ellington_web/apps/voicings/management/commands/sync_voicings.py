@@ -12,16 +12,14 @@ Exactly one of ``--source-url`` and ``--local-path`` should be
 supplied; if neither is, the command reads
 ``settings.VOICINGS_SOURCE_URL`` (default: develop raw on GitHub).
 
-The plugin's voicings.json is ``{"voicings": [<voicing>, ...]}`` with
-no manifest block (engine_rules.json has one — contract gap to close
-upstream). We synthesize bundle provenance:
+Bundle provenance comes from the file's ``manifest`` block, and the
+command-line flags override it:
 
-- ``plugin_commit_sha`` from ``--plugin-sha`` if given, else derived
-  from the raw-GitHub URL ``ref`` segment when fetching, else
-  ``"unknown" * 5`` padded to 40 chars (stub-with-inline-justification —
-  callers in CI MUST pass --plugin-sha).
-- ``built_at`` from ``--built-at`` if given, else local-file mtime,
+- ``plugin_commit_sha``: ``--plugin-sha``, else the manifest. With
+  neither, or anything but 40 hex characters, nothing is imported.
+- ``built_at``: ``--built-at``, else the manifest, else local-file mtime,
   else ``timezone.now()``.
+- ``total_voicings``: if the manifest states it, the rows must match.
 
 Idempotent on ``(plugin_commit_sha,)``: re-running with the same SHA
 short-circuits to the existing bundle.
@@ -37,6 +35,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -66,9 +65,8 @@ class Command(BaseCommand):
         parser.add_argument(
             "--plugin-sha",
             default=None,
-            help="40-hex plugin commit SHA. Required in CI for"
-            " reproducibility; sync refuses to flip is_active without"
-            " a real SHA.",
+            help="40-hex plugin commit SHA. Overrides the file's"
+            " manifest; required when the manifest has none.",
         )
         parser.add_argument(
             "--built-at",
@@ -105,19 +103,21 @@ class Command(BaseCommand):
         if not isinstance(voicings, list) or not voicings:
             raise CommandError("voicings array empty or not a list.")
 
-        if not plugin_sha:
-            # Stub: defers plugin SHA derivation. Cost: bundle SHA falls
-            # back to "unknown" padded. Defer ratified inline by #186
-            # Phase 2 design note (plans/186-phase2-voicings-ingest.md)
-            # 2026-06-24. Canonical fix is plugin-side manifest block;
-            # follow-up plugin ticket pending.
-            plugin_sha = "unknown" + "0" * (40 - len("unknown"))
-            self.stdout.write(
-                self.style.WARNING(
-                    "no --plugin-sha given; using synthetic SHA. "
-                    "CI MUST pass --plugin-sha for reproducible bundles."
-                )
+        manifest = payload.get("manifest") or {}
+        plugin_sha = plugin_sha or manifest.get("plugin_commit_sha")
+        if not re.fullmatch(r"[0-9a-f]{40}", plugin_sha or ""):
+            raise CommandError(
+                "No plugin commit SHA: the file's manifest has none and"
+                " --plugin-sha was not given (40 hex characters)."
+                " Nothing imported."
             )
+        stated = manifest.get("total_voicings")
+        if stated is not None and stated != len(voicings):
+            raise CommandError(
+                f"Manifest says {stated} voicings, file has {len(voicings)}."
+                " Nothing imported."
+            )
+        built_at_raw = built_at_raw or manifest.get("built_at")
 
         if built_at_raw:
             built_at = datetime.fromisoformat(built_at_raw.replace("Z", "+00:00"))

@@ -8,7 +8,7 @@ import tempfile
 from datetime import datetime, timezone
 
 from django.contrib.auth import get_user_model
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
@@ -287,6 +287,29 @@ class SyncVoicingsCommandTests(TestCase):
         self.assertEqual(cmaj7.open_strings, [1])
         self.assertEqual(cmaj7.mutes, [5])
         self.assertTrue(cmaj7.is_active)
+
+    def test_sha_is_read_from_the_manifest(self):
+        with open(self._write_fixture()) as handle:
+            payload = json.load(handle)
+        payload["manifest"] = {"plugin_commit_sha": "c" * 40, "total_voicings": 3}
+        call_command("sync_voicings", local_path=self._write_fixture(payload))
+        self.assertTrue(
+            VoicingBundle.objects.get(plugin_commit_sha="c" * 40).is_active
+        )
+
+    def test_missing_sha_is_refused(self):
+        path = self._write_fixture()
+        with self.assertRaises(CommandError):
+            call_command("sync_voicings", local_path=path)
+        self.assertFalse(VoicingBundle.objects.exists())
+
+    def test_manifest_count_mismatch_is_refused(self):
+        with open(self._write_fixture()) as handle:
+            payload = json.load(handle)
+        payload["manifest"] = {"plugin_commit_sha": "c" * 40, "total_voicings": 4}
+        with self.assertRaises(CommandError):
+            call_command("sync_voicings", local_path=self._write_fixture(payload))
+        self.assertFalse(VoicingBundle.objects.exists())
 
     def test_idempotent_on_same_sha(self):
         path = self._write_fixture()
