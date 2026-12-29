@@ -14,7 +14,7 @@ from django import forms
 from django.db.models import Q
 from django.utils.text import slugify
 
-from .models import ChartImport, Songbook
+from .models import ChartImport, Songbook, SongbookVisibility
 from .storage import ALLOWED_PDF_EXTENSIONS, store_pdf_upload
 from .tasks import dispatch_pdf_chart
 
@@ -136,6 +136,8 @@ class PDFUploadForm(forms.Form):
                 slug=f"{stem}-{secrets.token_hex(4)}",
                 title=title,
                 owner=user,
+                # Uploads are often scans of published charts.
+                visibility=SongbookVisibility.PRIVATE,
             )
 
         chart_import = ChartImport.objects.create(

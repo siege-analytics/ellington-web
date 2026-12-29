@@ -21,7 +21,7 @@
       <td>{{ share.sharer.username }}</td>
       <td>
         <a href="{% url 'practice:session_detail' share.recording.session_id %}">
-          Recording in {{ share.recording.session.song|default:"session" }}
+          Recording in {{ share.song_label|default:"session" }}
         </a>
       </td>
       <td>{{ share.share_note|default:"—"|truncatechars:80 }}</td>

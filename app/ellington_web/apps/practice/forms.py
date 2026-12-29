@@ -11,6 +11,7 @@ from __future__ import annotations
 from django import forms
 
 from apps.charts.models import Song
+from apps.charts.permissions import visible_songs
 from apps.styles.models import StylePreset
 
 from .models import PracticeSession, Recording
@@ -33,7 +34,7 @@ class PracticeSessionForm(forms.Form):
     """
 
     song = forms.ModelChoiceField(
-        queryset=Song.objects.all(),
+        queryset=Song.objects.none(),  # narrowed per user in __init__
         required=True,
         label="Song",
         help_text="Pick a song from your imported songbooks.",
@@ -76,10 +77,12 @@ class PracticeSessionForm(forms.Form):
         # when the user arrived from a song-detail page. Pop before
         # super().__init__ so Django's form machinery doesn't complain.
         initial_song_id = kwargs.pop("initial_song_id", None)
+        user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
+        self.fields["song"].queryset = visible_songs(user)
         if initial_song_id is not None:
             self.fields["song"].initial = initial_song_id
-            song = Song.objects.filter(pk=initial_song_id).first()
+            song = self.fields["song"].queryset.filter(pk=initial_song_id).first()
             if song and song.default_tempo_bpm:
                 self.fields["tempo_bpm"].initial = song.default_tempo_bpm
 
