@@ -51,11 +51,24 @@ ARG MUSESCORE_VERSION=4.7.3
 ARG MUSESCORE_BUILD=260608135
 ADD https://github.com/musescore/MuseScore/releases/download/v${MUSESCORE_VERSION}/MuseScore-Studio-${MUSESCORE_VERSION}.${MUSESCORE_BUILD}-x86_64.AppImage \
     /tmp/mscore.AppImage
-RUN chmod +x /tmp/mscore.AppImage \
+# The dd clears the AppImage magic bytes so a build host running
+# AppImageLauncher does not intercept the --appimage-extract call.
+RUN dd if=/dev/zero of=/tmp/mscore.AppImage bs=1 count=3 seek=8 conv=notrunc \
+    && chmod +x /tmp/mscore.AppImage \
     && cd /opt && /tmp/mscore.AppImage --appimage-extract \
     && mv squashfs-root mscore \
     && ln -s /opt/mscore/AppRun /usr/local/bin/mscore4portable \
     && rm /tmp/mscore.AppImage
+
+# System libraries the extracted MuseScore AppImage links against but does
+# not bundle (libGLX.so.0 and friends).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libegl1 libgl1 libglx0 libopengl0 \
+        libx11-6 libx11-xcb1 libxcb1 libwayland-client0 libwayland-egl1 \
+        libgtk-3-0t64 libatk1.0-0t64 libharfbuzz0b libfontconfig1 libfreetype6 \
+        libasound2t64 libpipewire-0.3-0t64 libnss3 \
+        libgmp10 libgpg-error0 libcom-err2 zlib1g \
+    && rm -rf /var/lib/apt/lists/*
 
 # OCR + PDF + image processing. omr-leadsheet uses pdftoppm to render
 # PDF pages to PNG before feeding them to Audiveris; tesseract is used
@@ -86,7 +99,8 @@ COPY docker/styles/Siege_Jazz_Style.mss /opt/ellington/styles/Siege_Jazz_Style.m
 
 # Default ELLINGTON_OMR_* env — operator overrides via the worker
 # Deployment's env. Settings hooks were added in apps/charts/omr.py (#81).
-ENV ELLINGTON_OMR_AUDIVERIS_BIN=/usr/bin/Audiveris \
+ENV ELLINGTON_OMR_AUDIVERIS_BIN=/opt/audiveris/bin/Audiveris \
+    QT_QPA_PLATFORM=offscreen \
     ELLINGTON_OMR_MSCORE_BIN=/usr/local/bin/mscore4portable \
     ELLINGTON_OMR_STYLE_FILE=/opt/ellington/styles/Siege_Jazz_Style.mss \
     ELLINGTON_OMR_VLM_ENABLED=0 \
