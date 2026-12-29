@@ -1,0 +1,57 @@
+{% with p=token.payload %}
+  <article class="rule-token
+    {% if p.preference == 2 %}rule-token--strong-recommend
+    {% elif p.preference == 1 %}rule-token--weak-recommend
+    {% elif p.preference == 0 %}rule-token--neutral
+    {% elif p.preference == -1 %}rule-token--weak-avoid
+    {% elif p.preference == -2 %}rule-token--strong-avoid
+    {% endif %}">
+
+    <header class="name">
+      <a href="{% url 'rule_review:rule_detail' token.id %}">{{ p.name }}</a>
+      <span class="pref-pill" data-pref="{{ p.preference }}">
+        {% if p.preference == 2 %}+2 recommend
+        {% elif p.preference == 1 %}+1 lean
+        {% elif p.preference == 0 %}0 neutral
+        {% elif p.preference == -1 %}-1 avoid
+        {% elif p.preference == -2 %}-2 strong avoid
+        {% endif %}
+      </span>
+    </header>
+
+    <div class="meta">
+      <code>{{ p.rule_id }}</code>
+      {% if p.quality_binding %}
+        · <span class="quality-pills">
+          {% for q in p.quality_binding %}<span class="chord-pill">{{ q }}</span>{% endfor %}
+        </span>
+      {% endif %}
+    </div>
+
+    {% if p.anchor %}
+      <div class="anchor-quote">
+        {{ p.anchor }}
+        {% if p.source_page and p.source_pdf_filename %}
+          <span class="source-locator">Page {{ p.source_page }} of {{ p.source_pdf_filename }}</span>
+        {% elif p.source_page %}
+          <span class="source-locator">Page {{ p.source_page }}</span>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if p.applicability_reasons %}
+      <div class="reasons">
+        {% for reason in p.applicability_reasons %}
+          <span class="reason-pill">{{ reason }}</span>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% if p.falsifier %}
+      <details class="falsifier">
+        <summary>Falsifier</summary>
+        <p>{{ p.falsifier }}</p>
+      </details>
+    {% endif %}
+  </article>
+{% endwith %}
