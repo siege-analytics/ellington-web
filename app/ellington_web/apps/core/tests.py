@@ -50,7 +50,7 @@ class UserProfileTests(TestCase):
         p = UserProfile.objects.create(user=self.user)
         bebop = Style.objects.create(slug="bebop", name="Bebop")
         cm = Idiom.objects.create(slug="chord-melody", name="Chord Melody")
-        pass_m = Master.objects.create(slug="joe-pass", name="Joe Pass")
+        pass_m = Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})[0]
         p.preferred_styles.add(bebop)
         p.preferred_idioms.add(cm)
         p.preferred_masters.add(pass_m)
@@ -75,7 +75,7 @@ class GoalTests(TestCase):
         self.user = User.objects.create(username="dheeraj")
         self.bebop = Style.objects.create(slug="bebop", name="Bebop")
         self.cm = Idiom.objects.create(slug="chord-melody", name="Chord Melody")
-        self.pass_m = Master.objects.create(slug="joe-pass", name="Joe Pass")
+        self.pass_m = Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})[0]
 
     def test_goal_can_target_just_style(self):
         g = Goal.objects.create(user=self.user, title="Learn jazz", target_style=self.bebop)
@@ -139,7 +139,7 @@ class EndToEndTests(TestCase):
         bebop = Style.objects.create(slug="bebop", name="Bebop")
         bossa = Style.objects.create(slug="bossa-nova", name="Bossa Nova")
         cm = Idiom.objects.create(slug="chord-melody", name="Chord Melody")
-        pass_m = Master.objects.create(slug="joe-pass", name="Joe Pass")
+        pass_m = Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})[0]
         van_eps = Master.objects.create(slug="van-eps", name="George Van Eps")
         profile.preferred_styles.add(bebop, bossa)
         profile.preferred_idioms.add(cm)
