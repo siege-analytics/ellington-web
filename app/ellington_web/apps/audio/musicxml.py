@@ -19,6 +19,7 @@ Per child #236 of #232.
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -76,11 +77,15 @@ def song_to_musicxml(
     effective_tempo = tempo_bpm or song.default_tempo_bpm or 120
     effective_meter = song.time_signature or "4/4"
 
-    part.append(m21_key.Key(effective_key))
-    part.append(meter.TimeSignature(effective_meter))
-    part.append(m21_tempo.MetronomeMark(number=effective_tempo))
 
     measure_number = 1
+    # Key, meter and tempo go inside the first measure; the exporter drops
+    # a tempo mark left on the part itself.
+    opening = [
+        m21_key.Key(effective_key.replace("b", "-", 1) if effective_key[1:2] == "b" else effective_key),
+        meter.TimeSignature(effective_meter),
+        m21_tempo.MetronomeMark(number=effective_tempo),
+    ]
     for section in sections:
         for measure in section.measures.all():
             m21_measure = stream.Measure(number=measure_number)
@@ -91,6 +96,10 @@ def song_to_musicxml(
 
             # Collect chord events sorted by beat. Beats are 1-indexed
             # in the Django model; music21 offsets are 0-indexed.
+            for mark in opening:
+                m21_measure.insert(0, mark)
+            opening = []
+
             events = sorted(
                 measure.chord_events.all(), key=lambda e: float(e.beat),
             )
@@ -109,7 +118,6 @@ def song_to_musicxml(
                     )
 
                 for i, event in enumerate(events):
-                    cs = harmony.ChordSymbol(event.chord_symbol)
                     # Duration: explicit value when set, else infer
                     # from the next event's beat (or the measure end).
                     if event.duration_beats is not None:
@@ -119,8 +127,15 @@ def song_to_musicxml(
                     else:
                         # Last event in the measure — sound through end
                         ql = beats_per_measure - (float(event.beat) - 1.0)
-                    cs.quarterLength = max(ql, 0.25)  # avoid 0-len
-                    m21_measure.append(cs)
+                    # A chord symbol takes no time of its own: the rest
+                    # beside it is what gives the measure its length.
+                    offset = float(event.beat) - 1.0
+                    cs = _chord_symbol(harmony, event.chord_symbol)
+                    if cs is not None:
+                        m21_measure.insert(offset, cs)
+                    m21_measure.insert(
+                        offset, m21_note.Rest(quarterLength=max(ql, 0.25)),
+                    )
 
             part.append(m21_measure)
             measure_number += 1
@@ -142,6 +157,48 @@ def song_to_musicxml(
         return out_path.read_text(encoding="utf-8")
     finally:
         out_path.unlink(missing_ok=True)
+
+
+# Canonical spellings music21 does not parse.
+_M21_QUALITIES = {
+    "m-maj7": "mM7",
+    "m(maj7)": "mM7",
+    "m-maj9": "mM9",
+    "maj9": "M9",
+    "maj13": "M13",
+    "6/9": "69",
+    "m69": "m6",
+    "h7": "m7b5",
+    "9sus4": "7sus4 add 9",
+    "13sus4": "7sus4",
+    "7b9sus4": "7sus4",
+    "7alt": "7#5#9",
+    "alt": "7#5#9",
+}
+
+_CHORD_RE = re.compile(r"^([A-G])([b#]?)(.*?)(?:/([A-G])([b#]?))?$")
+
+
+def _chord_symbol(harmony, symbol: str):
+    """A music21 ChordSymbol for a canonical chord, or None if unreadable.
+
+    music21 writes flats as ``-`` and reads ``Bb7`` as B with a "b7"
+    quality. An unknown extension is trimmed from the right, so the root and
+    basic quality still sound.
+    """
+    match = _CHORD_RE.match((symbol or "").strip())
+    if not match:
+        return None
+    letter, accidental, quality, bass, bass_accidental = match.groups()
+    root = letter + accidental.replace("b", "-")
+    slash = f"/{bass}{bass_accidental.replace('b', '-')}" if bass else ""
+    quality = _M21_QUALITIES.get(quality, quality)
+    for end in range(len(quality), -1, -1):
+        try:
+            return harmony.ChordSymbol(root + quality[:end] + slash)
+        except ValueError:
+            continue
+    return None
 
 
 def _parse_beats(time_signature: str) -> float:
