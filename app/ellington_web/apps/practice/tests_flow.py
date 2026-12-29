@@ -172,6 +172,7 @@ class TestPracticeSessionForm(TestCase):
     def test_valid_form_saves_session_and_recording(self) -> None:
         upload = _wav_upload(body=b"fake")
         form = PracticeSessionForm(
+            user=self.user,
             data=self._form_data(),
             files={"recording": upload},
         )
@@ -191,6 +192,7 @@ class TestPracticeSessionForm(TestCase):
 
     def test_rejects_non_audio_extension(self) -> None:
         form = PracticeSessionForm(
+            user=self.user,
             data=self._form_data(),
             files={"recording": SimpleUploadedFile("rec.txt", b"x", "text/plain")},
         )
@@ -199,6 +201,7 @@ class TestPracticeSessionForm(TestCase):
 
     def test_rejects_missing_song(self) -> None:
         form = PracticeSessionForm(
+            user=self.user,
             data=self._form_data(song=""),
             files={"recording": _wav_upload()},
         )
@@ -207,7 +210,7 @@ class TestPracticeSessionForm(TestCase):
 
     def test_tempo_default_from_song(self) -> None:
         # When initial_song_id is passed, tempo prefills from Song
-        form = PracticeSessionForm(initial_song_id=self.song.pk)
+        form = PracticeSessionForm(initial_song_id=self.song.pk, user=self.user)
         self.assertEqual(form.fields["tempo_bpm"].initial, 120)
 
 
@@ -344,12 +347,13 @@ class PracticeSessionFormBankPickerTests(TestCase):
         return data
 
     def test_form_has_checkbox_and_no_bank_picker(self):
-        form = PracticeSessionForm()
+        form = PracticeSessionForm(user=self.user)
         self.assertIn("make_backing", form.fields)
         self.assertNotIn("bank", form.fields)
 
     def test_ticked_box_queues_a_render(self):
         form = PracticeSessionForm(
+            user=self.user,
             data=self._form_data(make_backing="on"),
             files={"recording": _wav_upload(body=b"with-backing")},
         )
@@ -362,6 +366,7 @@ class PracticeSessionFormBankPickerTests(TestCase):
 
     def test_unticked_box_queues_nothing(self):
         form = PracticeSessionForm(
+            user=self.user,
             data=self._form_data(),
             files={"recording": _wav_upload(body=b"no-backing")},
         )

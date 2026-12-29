@@ -33,6 +33,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from apps.audio.storage import absolute_path_for as backing_path
 from apps.audio.tasks import dispatch_backing_render
 from apps.charts.models import ChordEvent, Measure, Section
+from apps.charts.permissions import can_access_song, visible_songs
 
 from .forms import PracticeSessionForm
 from .media import audio_response
@@ -40,6 +41,16 @@ from .permissions import can_access_recording
 from .storage import absolute_path_for as recording_path
 from .models import PracticeSession, Recording
 from .tasks import dispatch_analysis
+
+
+def _hide_song(session: PracticeSession) -> None:
+    """Blank a chart the session's owner can no longer read, for display only.
+
+    The session and its recordings stay theirs. Never save ``session`` after
+    calling this.
+    """
+    session.song = None
+    session.backing_track = None
 
 
 @login_required
@@ -50,6 +61,15 @@ def session_list(request: HttpRequest) -> HttpResponse:
         .select_related("song", "target_preset")
         .prefetch_related("recordings")
     )
+    sessions = list(sessions)
+    allowed = set(
+        visible_songs(request.user)
+        .filter(pk__in=[s.song_id for s in sessions if s.song_id])
+        .values_list("pk", flat=True)
+    )
+    for session in sessions:
+        if session.song_id and session.song_id not in allowed:
+            _hide_song(session)
     return render(
         request,
         "practice/session_list.html",
@@ -74,6 +94,7 @@ def session_new(request: HttpRequest) -> HttpResponse:
             request.POST,
             request.FILES,
             initial_song_id=initial_song_id_int,
+            user=request.user,
         )
         if form.is_valid():
             session = form.save(user=request.user)
@@ -89,7 +110,9 @@ def session_new(request: HttpRequest) -> HttpResponse:
             _say_backing(request, getattr(form, "backing_requested", None))
             return redirect("practice:session_detail", pk=session.id)
     else:
-        form = PracticeSessionForm(initial_song_id=initial_song_id_int)
+        form = PracticeSessionForm(
+            initial_song_id=initial_song_id_int, user=request.user,
+        )
 
     return render(
         request,
@@ -108,6 +131,8 @@ def session_detail(request: HttpRequest, pk: int) -> HttpResponse:
         pk=pk,
         user=request.user,
     )
+    if session.song is not None and not can_access_song(request.user, session.song):
+        _hide_song(session)
     # Prefetch audio_verdicts so the template can render verdict
     # groups per recording without per-row queries. #252.
     from apps.audio.models import AudioVerdict, VerdictChoice
@@ -200,6 +225,8 @@ def session_make_backing(request: HttpRequest, pk: int) -> HttpResponseRedirect:
         PracticeSession.objects.select_related("song"),
         pk=pk, user=request.user, song__isnull=False,
     )
+    if not can_access_song(request.user, session.song):
+        raise Http404
     _say_backing(request, dispatch_backing_render(session))
     return redirect("practice:session_detail", pk=session.pk)
 
@@ -210,6 +237,8 @@ def session_backing_audio(request: HttpRequest, pk: int) -> HttpResponse:
         PracticeSession.objects.select_related("backing_track"),
         pk=pk, user=request.user,
     )
+    if session.song_id and not can_access_song(request.user, session.song):
+        raise Http404("no backing track")
     track = session.backing_track
     if track is None or not track.audio_ref:
         raise Http404("no backing track")
@@ -375,9 +404,20 @@ def shared_with_me(request: HttpRequest) -> HttpResponse:
     shares = (
         RecordingShare.objects
         .filter(recipient=request.user)
-        .select_related("recording__session", "sharer")
+        .select_related("recording__session__song", "sharer")
         .order_by("-shared_at")
     )
+    shares = list(shares)
+    allowed = set(
+        visible_songs(request.user)
+        .filter(pk__in=[s.recording.session.song_id for s in shares
+                        if s.recording.session.song_id])
+        .values_list("pk", flat=True)
+    )
+    for share in shares:
+        # Sharing a recording does not share a private chart's title.
+        song_id = share.recording.session.song_id
+        share.song_label = share.recording.session.song if song_id in allowed else None
     return render(request, "practice/shared_with_me.html", {"shares": shares})
 
 
