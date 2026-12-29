@@ -70,6 +70,11 @@ class Command(BaseCommand):
         parser.add_argument("--source-url", default=None)
         parser.add_argument("--local-path", default=None)
         parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="Load, validate and report what would change; write nothing.",
+        )
+        parser.add_argument(
             "--release",
             default=None,
             help="Plugin library release tag (library-vX.Y.Z). Downloads"
@@ -150,6 +155,24 @@ class Command(BaseCommand):
         existing = VoicingBundle.objects.filter(
             plugin_commit_sha=plugin_sha,
         ).first()
+        if options.get("dry_run"):
+            current = set(
+                Voicing.objects.filter(is_active=True).values_list(
+                    "voicing_id", flat=True
+                )
+            )
+            incoming = (
+                set(existing.voicings.values_list("voicing_id", flat=True))
+                if existing
+                else {v["id"] for v in voicings}
+            )
+            self.stdout.write(
+                f"DRY RUN, nothing written: bundle {plugin_sha[:8]} would add "
+                f"{len(incoming - current)} voicings, remove "
+                f"{len(current - incoming)}, keep {len(current & incoming)}."
+            )
+            return
+
         if existing:
             if existing.is_active:
                 self.stdout.write(
