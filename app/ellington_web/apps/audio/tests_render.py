@@ -122,6 +122,16 @@ class RenderBackingTaskTests(TestCase):
         self.assertEqual(bt.bank_id, self.bank.pk)
         self.assertTrue(bt.audio_ref.startswith("backings/"))
 
+    @override_settings(ELLINGTON_OMR_MSCORE_BIN="/opt/x/mscore4portable")
+    def test_command_uses_configured_binary_and_exports_mp3(self):
+        with mock.patch("apps.audio.tasks.subprocess.run", side_effect=self._fake_subprocess_success) as run:
+            pk = render_backing(self.song.pk, self.bank.pk)
+        cmd = run.call_args.args[0]
+        self.assertEqual(cmd[0], "/opt/x/mscore4portable")
+        self.assertNotIn("-s", cmd)
+        self.assertTrue(cmd[2].endswith(".mp3"))
+        self.assertTrue(BackingTrack.objects.get(pk=pk).audio_ref.endswith(".mp3"))
+
     def test_idempotent_same_inputs_no_re_render(self):
         with mock.patch("apps.audio.tasks.subprocess.run", side_effect=self._fake_subprocess_success):
             pk1 = render_backing(self.song.pk, self.bank.pk)
