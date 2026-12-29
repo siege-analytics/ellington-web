@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from django import forms
 
-from apps.audio.models import SoundBank
 from apps.charts.models import Song
 from apps.styles.models import StylePreset
 
@@ -43,18 +42,14 @@ class PracticeSessionForm(forms.Form):
         queryset=StylePreset.objects.all(),
         required=True,
         label="Target style",
-        help_text=(
-            "The style you're aiming for — the comparator scores how "
-            "close your playing comes to this preset."
-        ),
+        help_text="The style you're working toward. Saved with the session.",
     )
     tempo_bpm = forms.IntegerField(
         required=True,
         min_value=20,
         max_value=400,
         label="Tempo (BPM)",
-        help_text="If left at the song default, the comparator's timeline "
-        "math uses this value to align your recording to the chart.",
+        help_text="The tempo you're practising at.",
     )
     recording = forms.FileField(
         required=True,
@@ -62,18 +57,12 @@ class PracticeSessionForm(forms.Form):
         help_text="Upload your Logic export (mixed bounce or isolated track). "
         "Max 500 MB.",
     )
-    # #244 — pick a sound bank from those discovered by
-    # ``scan_sound_banks`` (#233). When set, the view dispatches
-    # ``render_backing`` after persist so a canonical backing WAV is
-    # available for time-alignment + per-slice analysis. Optional —
-    # legacy sessions without a bank still work; they just won't have
-    # a canonical backing.
-    bank = forms.ModelChoiceField(
-        queryset=SoundBank.objects.filter(is_active=True),
+    # #244 — MuseScore renders the chart with its own sound; there is no
+    # sound-bank choice to make.
+    make_backing = forms.BooleanField(
         required=False,
-        label="Sound bank (for backing render)",
-        help_text="Pick one to render a backing track for this session, "
-        "or leave blank to skip it. MuseScore's own sound is used for now.",
+        label="Make a backing track from the chart",
+        help_text="The chart's chords at your tempo, played by MuseScore.",
     )
     notes = forms.CharField(
         widget=forms.Textarea(attrs={"rows": 3}),
@@ -146,39 +135,16 @@ class PracticeSessionForm(forms.Form):
             ),
         )
 
-        # #244 — when a bank is picked, dispatch a Celery task to render
-        # the canonical backing. The resulting BackingTrack row attaches
-        # to the session later (via #235 task internals) so the audio
-        # pipeline has something to align against. Dispatched .delay()
-        # so form save stays fast; pulled out of save() into a tiny
-        # helper so tests can patch the dispatch without mocking the
-        # whole task chain.
-        if cd.get("bank") is not None:
-            self._dispatch_backing_render(
+        if cd.get("make_backing"):
+            self.backing_requested = self._dispatch_backing_render(
                 session=session,
-                song=cd["song"],
-                bank=cd["bank"],
-                tempo_bpm=cd["tempo_bpm"],
             )
         return session
 
-    def _dispatch_backing_render(
-        self, *, session: PracticeSession, song, bank, tempo_bpm: int,
-    ) -> None:
-        """Fire-and-forget Celery dispatch for the backing render.
-
-        Pulled out so tests can patch this method without exercising the
-        Celery wire. The task itself (#235) is idempotent on
-        ``(song, bank, tempo, key)``; safe if the user submits the form
-        twice with the same inputs.
-        """
-        from apps.audio.tasks import render_backing
-        render_backing.delay(
-            song_id=song.pk,
-            bank_id=bank.pk,
-            tempo_bpm=tempo_bpm,
-            key=song.key or None,
-        )
+    def _dispatch_backing_render(self, *, session: PracticeSession) -> bool:
+        """Queue the render. Pulled out so tests can patch it."""
+        from apps.audio.tasks import dispatch_backing_render
+        return dispatch_backing_render(session)
 
 
 __all__ = ["PracticeSessionForm"]

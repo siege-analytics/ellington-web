@@ -15,6 +15,21 @@ urlpatterns = [
     path("sessions/<int:pk>/", views.session_detail, name="session_detail"),
     path("sessions/<int:pk>/delete/", views.session_delete, name="session_delete"),
     path(
+        "sessions/<int:pk>/backing/",
+        views.session_make_backing,
+        name="session_make_backing",
+    ),
+    path(
+        "sessions/<int:pk>/backing/audio/",
+        views.session_backing_audio,
+        name="session_backing_audio",
+    ),
+    path(
+        "recordings/<int:recording_pk>/audio/",
+        views.recording_audio,
+        name="recording_audio",
+    ),
+    path(
         "recordings/<int:recording_pk>/reanalyze/",
         views.recording_reanalyze,
         name="recording_reanalyze",

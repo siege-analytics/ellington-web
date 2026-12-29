@@ -343,49 +343,33 @@ class PracticeSessionFormBankPickerTests(TestCase):
         data.update(overrides)
         return data
 
-    def test_bank_picker_only_lists_active(self):
-        inactive = _make_bank(name="Inactive.sf3", active=False)
+    def test_form_has_checkbox_and_no_bank_picker(self):
         form = PracticeSessionForm()
-        choices = list(form.fields["bank"].queryset.values_list("pk", flat=True))
-        self.assertIn(self.bank.pk, choices)
-        self.assertNotIn(inactive.pk, choices)
+        self.assertIn("make_backing", form.fields)
+        self.assertNotIn("bank", form.fields)
 
-    def test_bank_optional_form_valid_without_it(self):
+    def test_ticked_box_queues_a_render(self):
         form = PracticeSessionForm(
-            data=self._form_data(),
-            files={"recording": _wav_upload(body=b"no-bank")},
-        )
-        self.assertTrue(form.is_valid(), form.errors)
-
-    def test_save_dispatches_render_backing_when_bank_picked(self):
-        form = PracticeSessionForm(
-            data=self._form_data(bank=self.bank.pk),
-            files={"recording": _wav_upload(body=b"with-bank")},
+            data=self._form_data(make_backing="on"),
+            files={"recording": _wav_upload(body=b"with-backing")},
         )
         self.assertTrue(form.is_valid(), form.errors)
         with _mock_244.patch.object(
-            form, "_dispatch_backing_render",
-        ) as dispatcher:
+            form, "_dispatch_backing_render", return_value=True,
+        ) as dispatch:
             session = form.save(user=self.user)
-        dispatcher.assert_called_once()
-        kwargs = dispatcher.call_args.kwargs
-        self.assertEqual(kwargs["song"].pk, self.song.pk)
-        self.assertEqual(kwargs["bank"].pk, self.bank.pk)
-        self.assertEqual(kwargs["tempo_bpm"], 140)
-        self.assertEqual(kwargs["session"].pk, session.pk)
+        dispatch.assert_called_once_with(session=session)
 
-    def test_save_does_NOT_dispatch_when_no_bank(self):
+    def test_unticked_box_queues_nothing(self):
         form = PracticeSessionForm(
             data=self._form_data(),
-            files={"recording": _wav_upload(body=b"no-bank-2")},
+            files={"recording": _wav_upload(body=b"no-backing")},
         )
         self.assertTrue(form.is_valid(), form.errors)
-        with _mock_244.patch.object(
-            form, "_dispatch_backing_render",
-        ) as dispatcher:
+        with _mock_244.patch.object(form, "_dispatch_backing_render") as dispatch:
             form.save(user=self.user)
-        dispatcher.assert_not_called()
-# #252 — session detail renders AudioVerdict rows
+        dispatch.assert_not_called()
+
 # ---------------------------------------------------------------------------
 
 
