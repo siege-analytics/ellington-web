@@ -95,7 +95,7 @@ class UploadFlowTests(_BaseChartsViewTests):
     @patch("apps.charts.forms.dispatch_pdf_chart")
     def test_post_upload_creates_chart_import_and_dispatches(self, mock_dispatch):
         self.client.force_login(self.alice)
-        sb = Songbook.objects.create(title="My book")
+        sb = Songbook.objects.create(slug="my-book", title="My book", owner=self.alice)
         response = self.client.post(
             reverse("charts:upload_pdf"),
             {"pdf": _pdf_upload(extra=b"a"), "songbook": sb.pk},
@@ -107,7 +107,7 @@ class UploadFlowTests(_BaseChartsViewTests):
     @patch("apps.charts.forms.dispatch_pdf_chart")
     def test_idempotent_reupload_same_sha_does_not_redispatch(self, mock_dispatch):
         self.client.force_login(self.alice)
-        sb = Songbook.objects.create(title="My book")
+        sb = Songbook.objects.create(slug="my-book", title="My book", owner=self.alice)
         for _ in range(2):
             response = self.client.post(
                 reverse("charts:upload_pdf"),
@@ -119,7 +119,7 @@ class UploadFlowTests(_BaseChartsViewTests):
 
     def test_magic_byte_sniff_rejects_non_pdf_content(self):
         self.client.force_login(self.alice)
-        sb = Songbook.objects.create(title="My book")
+        sb = Songbook.objects.create(slug="my-book", title="My book", owner=self.alice)
         fake = SimpleUploadedFile(
             name="fake.pdf", content=b"not a pdf content",
             content_type="application/pdf",
@@ -144,6 +144,18 @@ class UploadFlowTests(_BaseChartsViewTests):
         ci = ChartImport.objects.get(user=self.alice)
         self.assertEqual(ci.source_songbook.title, "Fresh book")
 
+    @patch("apps.charts.forms.dispatch_pdf_chart")
+    def test_second_new_songbook_does_not_collide(self, mock_dispatch):
+        self.client.force_login(self.alice)
+        for extra in (b"one", b"two"):
+            response = self.client.post(
+                reverse("charts:upload_pdf"),
+                {"pdf": _pdf_upload(extra=extra), "new_songbook_name": "Same name"},
+            )
+            self.assertEqual(response.status_code, 302)
+        books = Songbook.objects.filter(title="Same name", owner=self.alice)
+        self.assertEqual(books.count(), 2)
+
     def test_rejects_both_blank_songbook(self):
         self.client.force_login(self.alice)
         response = self.client.post(
@@ -156,7 +168,7 @@ class UploadFlowTests(_BaseChartsViewTests):
 
     def test_rejects_both_songbook_and_new_name(self):
         self.client.force_login(self.alice)
-        sb = Songbook.objects.create(title="Existing")
+        sb = Songbook.objects.create(slug="existing", title="Existing", owner=self.alice)
         response = self.client.post(
             reverse("charts:upload_pdf"),
             {

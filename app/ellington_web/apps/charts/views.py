@@ -25,7 +25,7 @@ from .tasks import dispatch_pdf_chart
 def upload_pdf_chart(request):
     """PDF upload form view at /charts/upload-pdf/."""
     if request.method == "POST":
-        form = PDFUploadForm(request.POST, request.FILES)
+        form = PDFUploadForm(request.POST, request.FILES, user=request.user)
         if form.is_valid():
             try:
                 chart_import, dispatched = form.save(user=request.user)
@@ -48,7 +48,7 @@ def upload_pdf_chart(request):
                     reverse("charts:import_detail", args=[chart_import.pk])
                 )
     else:
-        form = PDFUploadForm()
+        form = PDFUploadForm(user=request.user)
     return render(request, "charts/upload.html", {"form": form})
 
 
