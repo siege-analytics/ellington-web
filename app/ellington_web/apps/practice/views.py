@@ -69,29 +69,15 @@ def session_new(request: HttpRequest) -> HttpResponse:
         )
         if form.is_valid():
             session = form.save(user=request.user)
-            # Auto-fire audio analysis on the just-created Recording.
-            # If broker is down, dispatch_analysis returns None and the
-            # user can manually re-fire from session_detail.
+            # Runs the placeholder pipeline; the page does not present its
+            # output as feedback on the recording (see #291).
             first_recording = session.recordings.first()
             if first_recording is not None:
-                task_id = dispatch_analysis(first_recording)
-                if task_id:
-                    messages.success(
-                        request,
-                        f"created session {session.id} — recording uploaded; "
-                        f"analysis queued (task {task_id[:12]}...)",
-                    )
-                else:
-                    messages.warning(
-                        request,
-                        f"created session {session.id} — recording uploaded; "
-                        "analysis queue unavailable, use Re-analyze to retry",
-                    )
-            else:
-                messages.success(
-                    request,
-                    f"created session {session.id} — recording uploaded",
-                )
+                dispatch_analysis(first_recording)
+            messages.success(
+                request,
+                f"created session {session.id}; recording uploaded",
+            )
             return redirect("practice:session_detail", pk=session.id)
     else:
         form = PracticeSessionForm(initial_song_id=initial_song_id_int)
