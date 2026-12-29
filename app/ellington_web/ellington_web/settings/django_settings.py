@@ -216,6 +216,16 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.environ.get("MEDIA_ROOT", str(BASE_DIR / "media"))
 
+# PDF chart import (apps/charts/omr.py). The worker image sets these in its
+# environment; unset means OMR is not configured on this host.
+ELLINGTON_OMR_AUDIVERIS_BIN = os.environ.get("ELLINGTON_OMR_AUDIVERIS_BIN")
+ELLINGTON_OMR_MSCORE_BIN = os.environ.get("ELLINGTON_OMR_MSCORE_BIN")
+ELLINGTON_OMR_STYLE_FILE = os.environ.get("ELLINGTON_OMR_STYLE_FILE")
+ELLINGTON_OMR_VLM_ENABLED = os.environ.get("ELLINGTON_OMR_VLM_ENABLED", "0") == "1"
+ELLINGTON_OMR_VLM_BACKEND = os.environ.get("ELLINGTON_OMR_VLM_BACKEND", "ollama")
+ELLINGTON_OMR_VLM_MODEL = os.environ.get("ELLINGTON_OMR_VLM_MODEL", "qwen2.5vl:7b")
+ELLINGTON_OMR_WORKSPACE_ROOT = os.environ.get("ELLINGTON_OMR_WORKSPACE_ROOT")
+
 # After login, redirect users to the practice session list. They can
 # navigate elsewhere from there. Used by ``@login_required`` and the
 # auth login view.
