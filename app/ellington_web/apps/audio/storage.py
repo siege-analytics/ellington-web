@@ -49,7 +49,8 @@ def store_rendered_backing(src_path: Path) -> StoredBacking:
             hasher.update(chunk)
             size += len(chunk)
     digest = hasher.hexdigest()
-    dest = base_dir / f"{digest}.wav"
+    suffix = src_path.suffix.lower() or ".wav"
+    dest = base_dir / f"{digest}{suffix}"
 
     if dest.exists():
         src_path.unlink(missing_ok=True)
@@ -59,7 +60,7 @@ def store_rendered_backing(src_path: Path) -> StoredBacking:
         shutil.move(str(src_path), str(dest))
 
     return StoredBacking(
-        file_ref=f"{_BACKINGS_SUBDIR}/{digest}.wav",
+        file_ref=f"{_BACKINGS_SUBDIR}/{digest}{suffix}",
         sha256=digest,
         size_bytes=size,
     )
