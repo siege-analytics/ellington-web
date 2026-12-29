@@ -19,6 +19,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path, include, re_path
+from django.views.generic import TemplateView
 
 from apps.core import views as core_views
 
@@ -34,6 +35,9 @@ from wagtail.documents import urls as wagtaildocs_urls
 
 
 urlpatterns = [
+    # The front page. Declared here so "/" does not fall through to the
+    # default page Wagtail seeds as its site root.
+    path("", TemplateView.as_view(template_name="front_page.html"), name="front_page"),
     path("grappelli/", include("grappelli.urls")),  # Grappelli URLs
     path("admin/", admin.site.urls),
     path("accounts/", include("apps.core.urls")),  # invite/<token>/ before django.contrib.auth

@@ -9,7 +9,6 @@ Site-wide nav — identical regardless of which engine (Wagtail or
   <a href="/voicings/">Voicings</a>
   <a href="/charts/imports/">Charts</a>
   <a href="/practice/sessions/">Practice</a>
-  <a href="/critique/">Critique</a>
   {% if request.user.is_authenticated %}
     <span class="user-marker">{{ request.user.username }}</span>
     <form method="post" action="/accounts/logout/" class="sign-out">
