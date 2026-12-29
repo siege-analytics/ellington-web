@@ -1,7 +1,7 @@
 {% extends "admin/base_site.html" %}
 {% load static %}
 
-{# Brand the Grappelli/Django admin to match the rest of the app (#162).
+{% comment %} Brand the Grappelli/Django admin to match the rest of the app (#162).
    Overrides via apps.core.templates because TEMPLATES.APP_DIRS=True
    resolves it before falling through to Grappelli's own base_site.html.
 
@@ -12,7 +12,7 @@
    2. Lightly restyle Grappelli's branding bar to use the brand palette
       instead of Grappelli's default greys. Stays minimal — the goal is
       "this is Ellington" not a full theme.
-#}
+{% endcomment %}
 
 {% block extrahead %}
   {{ block.super }}
