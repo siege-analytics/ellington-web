@@ -134,7 +134,9 @@ ROOT_URLCONF = 'ellington_web.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [BASE_DIR / "templates"],
+        # BASE_DIR is the settings package's parent; the project templates
+        # (base.html, registration/) live one level up, beside manage.py.
+        'DIRS': [BASE_DIR / "templates", BASE_DIR.parent / "templates"],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
