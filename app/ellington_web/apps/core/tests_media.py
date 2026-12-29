@@ -8,9 +8,10 @@ from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase, TestCase, override_settings
 
-from ellington_web.env import env_flag
+from ellington_web.env import env_flag, secret_key
 
 MEDIA = tempfile.mkdtemp(prefix="media-route-test-")
 
@@ -27,6 +28,16 @@ class EnvFlagTests(SimpleTestCase):
     def test_unset_is_off(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             self.assertIs(env_flag("DEBUG"), False)
+
+
+class SecretKeyTests(SimpleTestCase):
+    def test_required_when_debug_is_off(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(ImproperlyConfigured):
+                secret_key(False)
+            self.assertTrue(secret_key(True))
+        with mock.patch.dict(os.environ, {"SECRET_KEY": "abc"}):
+            self.assertEqual(secret_key(False), "abc")
 
 
 @override_settings(MEDIA_ROOT=MEDIA, ROOT_URLCONF="ellington_web.urls")
