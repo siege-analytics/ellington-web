@@ -17,6 +17,7 @@ emits a manifest parallel to engine_rules.
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
@@ -233,4 +234,53 @@ class Voicing(models.Model):
         return f"Voicing({self.voicing_id})"
 
 
-__all__ = ["Voicing", "VoicingBundle"]
+class Judgement(models.TextChoices):
+    NOT_JUDGED = "", "No opinion"
+    CORRECT = "yes", "Correct"
+    WRONG = "no", "Wrong"
+
+
+class VoicingConfirmation(models.Model):
+    """One advisor's judgement of a voicing's shape and name (#299).
+
+    Keyed on the plugin's ``voicing_id``, not on a ``Voicing`` row, because
+    every sync creates new rows. ``shape_id`` and ``voicing_name`` record
+    what was on screen, so a later change to either is visible.
+    """
+
+    voicing_id = models.CharField(max_length=128, db_index=True)
+    voicing_name = models.CharField(max_length=256)
+    shape_id = models.CharField(max_length=32, blank=True, default="")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="voicing_confirmations",
+        help_text="Null once the account is deleted; the judgement stays.",
+    )
+    shape_judgement = models.CharField(
+        max_length=3, choices=Judgement.choices, blank=True, default="",
+    )
+    name_judgement = models.CharField(
+        max_length=3, choices=Judgement.choices, blank=True, default="",
+    )
+    suggested_name = models.CharField(max_length=256, blank=True, default="")
+    note = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["voicing_id", "user"],
+                name="voicingconfirmation_voicing_user_unique",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"VoicingConfirmation({self.voicing_id}, {self.user})"
+
+
+__all__ = ["Judgement", "Voicing", "VoicingBundle", "VoicingConfirmation"]
