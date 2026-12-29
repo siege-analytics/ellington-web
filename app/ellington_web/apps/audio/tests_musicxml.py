@@ -138,7 +138,7 @@ class SongToMusicXMLTests(TestCase):
         # All three chord symbols present as <harmony> elements
         self.assertEqual(xml.count("<harmony"), 3)
         # Three measures emitted
-        self.assertEqual(xml.count("<measure number"), 3)
+        self.assertEqual(xml.count("</measure>"), 3)
 
     def test_chord_within_measure_offsets(self):
         """Chord at beat 3 must come after a rest of duration 2."""
@@ -151,3 +151,23 @@ class SongToMusicXMLTests(TestCase):
         self.assertIn("<harmony", xml)
         # A leading rest of 2 quarters before the chord
         self.assertIn("<rest", xml)
+
+    def test_flat_roots_and_jazz_spellings_keep_their_pitch(self):
+        from music21 import converter
+
+        song = _build_song(key="Bb")
+        section = _add_section(song)
+        for number, symbol in enumerate(
+            ["Bbmaj7", "Ebm7b5", "Cm-maj7", "F7alt/Ab"], start=1,
+        ):
+            _add_chord(_add_measure(section, number=number), beat=1, symbol=symbol)
+
+        score = converter.parseData(song_to_musicxml(song), format="musicxml")
+        chords = list(score.recurse().getElementsByClass("ChordSymbol"))
+        self.assertEqual(
+            [c.root().name for c in chords], ["B-", "E-", "C", "F"],
+        )
+        self.assertEqual(
+            [m.duration.quarterLength for m in score.parts[0].getElementsByClass("Measure")],
+            [4.0] * 4,
+        )

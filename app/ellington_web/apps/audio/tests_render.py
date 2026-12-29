@@ -55,6 +55,10 @@ class StoreRenderedBackingTests(TestCase):
         super().tearDownClass()
         shutil.rmtree(TEST_MEDIA_ROOT, ignore_errors=True)
 
+    def setUp(self):
+        # Start empty: other test classes share this media root.
+        shutil.rmtree(Path(TEST_MEDIA_ROOT) / "backings", ignore_errors=True)
+
     def _write_fake_wav(self, content: bytes) -> Path:
         tmp = Path(tempfile.mkdtemp(prefix="render-src-"))
         wav = tmp / "out.wav"
