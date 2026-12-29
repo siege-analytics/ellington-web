@@ -73,8 +73,7 @@ class PracticeSessionForm(forms.Form):
         required=False,
         label="Sound bank (for backing render)",
         help_text="Pick a discovered SoundBank to render a canonical "
-        "backing track that the audio analysis aligns against. Leave "
-        "blank to skip rendering.",
+        "backing track for this session. Leave blank to skip it.",
     )
     notes = forms.CharField(
         widget=forms.Textarea(attrs={"rows": 3}),
