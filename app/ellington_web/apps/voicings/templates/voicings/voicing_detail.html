@@ -5,7 +5,7 @@
 {% block content %}
 <h1>{{ voicing.name }}</h1>
 
-<div class="voicing-card" style="display:inline-block; padding: 1.5em;">
+<div class="voicing-card" style="display:inline-block; width: 240px; padding: 1.5em;">
   {{ svg|safe }}
 </div>
 
@@ -29,6 +29,41 @@
   {% endif %}
   <dt>Bundle</dt><dd><code>{{ voicing.bundle.plugin_commit_sha|slice:":8" }}</code> imported {{ voicing.bundle.imported_at|date:"Y-m-d" }}</dd>
 </dl>
+
+{% if can_confirm %}
+<h2>Your confirmation</h2>
+{% if changed_since %}
+  <p>This voicing changed since you last saved. Please check it again.</p>
+{% endif %}
+<form method="post" action="{% url 'voicings:confirm_voicing' voicing.pk %}">
+  {% csrf_token %}
+  <p>
+    <label for="shape_judgement">Shape</label>
+    <select name="shape_judgement" id="shape_judgement">
+      {% for value, label in judgements %}
+        <option value="{{ value }}"{% if mine.shape_judgement == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </p>
+  <p>
+    <label for="name_judgement">Name</label>
+    <select name="name_judgement" id="name_judgement">
+      {% for value, label in judgements %}
+        <option value="{{ value }}"{% if mine.name_judgement == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </p>
+  <p>
+    <label for="suggested_name">Better name (optional)</label>
+    <input type="text" name="suggested_name" id="suggested_name" maxlength="256" value="{{ mine.suggested_name }}">
+  </p>
+  <p>
+    <label for="note">Note (optional)</label>
+    <textarea name="note" id="note" rows="3">{{ mine.note }}</textarea>
+  </p>
+  <p><input type="submit" value="Save"></p>
+</form>
+{% endif %}
 
 <p><a href="{% url 'voicings:voicing_list' %}">← back to voicings</a></p>
 {% endblock %}
