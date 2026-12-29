@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}Ellington{% endblock %}
+
+{% block content %}
+<h1>Ellington</h1>
+<p>A companion for jazz guitar: chord shapes, players' rules, your charts and your practice recordings.</p>
+
+<ul>
+  <li><a href="{% url 'voicings:voicing_list' %}">Voicings</a>: chord diagrams you can filter by quality, category and root.</li>
+  <li><a href="{% url 'rule_review:rule_library' %}">Rules</a>: a library of rules grouped by player, with source quotes where recorded.</li>
+  <li><a href="{% url 'charts:import_list' %}">Charts</a>: your imported charts. You can <a href="{% url 'charts:upload_pdf' %}">upload a PDF</a>.</li>
+  <li><a href="{% url 'practice:session_list' %}">Practice</a>: log practice sessions and keep recordings of them.</li>
+  <li><a href="/masters/">Masters</a>: short profiles of players.</li>
+</ul>
+
+{% if not request.user.is_authenticated %}
+  <p>Most of this needs an account. <a href="{% url 'login' %}">Sign in</a>.</p>
+{% endif %}
+{% endblock %}
