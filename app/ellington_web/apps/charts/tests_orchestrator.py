@@ -107,6 +107,17 @@ def _make_mscz_file(workspace_dir: Path, stem: str = "fixture") -> Path:
     return mscz
 
 
+def _run_as_retry(chart_import_pk: int, *, retries: int):
+    """Run the task body as Celery would on a redelivery. ``request`` is a
+    read-only property, and calling the task pushes a fresh one, so push our
+    own and call ``run``."""
+    process_pdf_chart.push_request(retries=retries)
+    try:
+        return process_pdf_chart.run(chart_import_pk)
+    finally:
+        process_pdf_chart.pop_request()
+
+
 class TestProcessPdfChartHappyPath(TestCase):
     """Successful end-to-end: PDF on disk → mocked omr-leadsheet → Songs imported."""
 
@@ -147,9 +158,9 @@ class TestProcessPdfChartHappyPath(TestCase):
         ), mock.patch(
             "apps.charts.tasks._workspace_dir", return_value=workspace
         ), mock.patch(
-            "apps.charts.tasks.parse_path", return_value=[]
+            "ingest.musescore.parser.parse_path", return_value=[]
         ), mock.patch(
-            "apps.charts.tasks.import_parsed_songs",
+            "ingest.musescore.importer.import_parsed_songs",
             return_value=mock.Mock(
                 songs_created=1,
                 songs_updated=0,
@@ -201,9 +212,9 @@ class TestProcessPdfChartHappyPath(TestCase):
         ), mock.patch(
             "apps.charts.tasks._workspace_dir", return_value=workspace
         ), mock.patch(
-            "apps.charts.tasks.parse_path", return_value=[]
+            "ingest.musescore.parser.parse_path", return_value=[]
         ), mock.patch(
-            "apps.charts.tasks.import_parsed_songs",
+            "ingest.musescore.importer.import_parsed_songs",
             return_value=mock.Mock(
                 songs_created=0,
                 songs_updated=1,
@@ -325,20 +336,16 @@ class TestProcessPdfChartFailurePaths(TestCase):
         ), mock.patch(
             "apps.charts.tasks._workspace_dir", return_value=workspace
         ), mock.patch(
-            "apps.charts.tasks.parse_path", return_value=[]
+            "ingest.musescore.parser.parse_path", return_value=[]
         ), mock.patch(
-            "apps.charts.tasks.import_parsed_songs",
+            "ingest.musescore.importer.import_parsed_songs",
             return_value=mock.Mock(
                 songs_created=1, songs_updated=0, warnings=[],
                 touched_song_pks=set(),
             ),
         ):
             # Simulate Celery's retries counter at 2 (third attempt)
-            fake_request = mock.Mock(retries=2)
-            with mock.patch.object(
-                process_pdf_chart, "request", fake_request, create=True
-            ):
-                process_pdf_chart(self.chart_import.pk)
+            _run_as_retry(self.chart_import.pk, retries=2)
 
         # force=True must have been passed because retries > 0
         self.assertEqual(observed_force, [True])
@@ -422,20 +429,16 @@ class TestRunningPrecondition(TestCase):
             ), mock.patch(
                 "apps.charts.tasks._workspace_dir", return_value=workspace
             ), mock.patch(
-                "apps.charts.tasks.parse_path", return_value=[]
+                "ingest.musescore.parser.parse_path", return_value=[]
             ), mock.patch(
-                "apps.charts.tasks.import_parsed_songs",
+                "ingest.musescore.importer.import_parsed_songs",
                 return_value=mock.Mock(
                     songs_created=1, songs_updated=0,
                     warnings=[], touched_song_pks=set(),
                 ),
             ):
                 # Simulate Celery setting retries=1 on the redelivery
-                fake_request = mock.Mock(retries=1)
-                with mock.patch.object(
-                    process_pdf_chart, "request", fake_request, create=True
-                ):
-                    result = process_pdf_chart(ci.pk)
+                result = _run_as_retry(ci.pk, retries=1)
         self.assertEqual(result["status"], ChartImportStatus.COMPLETE)
 
 
@@ -566,9 +569,9 @@ class TestCleanupBehavior(TestCase):
         ), mock.patch(
             "apps.charts.tasks._workspace_dir", return_value=workspace
         ), mock.patch(
-            "apps.charts.tasks.parse_path", return_value=[]
+            "ingest.musescore.parser.parse_path", return_value=[]
         ), mock.patch(
-            "apps.charts.tasks.import_parsed_songs",
+            "ingest.musescore.importer.import_parsed_songs",
             return_value=mock.Mock(
                 songs_created=1, songs_updated=0, warnings=[],
                 touched_song_pks=set(),

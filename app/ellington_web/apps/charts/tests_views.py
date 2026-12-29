@@ -68,8 +68,8 @@ class LoginRequiredTests(_BaseChartsViewTests):
 
 class OwnerIsolationTests(_BaseChartsViewTests):
     def test_list_only_shows_own_imports(self):
-        sb_alice = Songbook.objects.create(title="Alice's book")
-        sb_bob = Songbook.objects.create(title="Bob's book")
+        sb_alice = Songbook.objects.create(title="Alice songbook", slug="alice-book")
+        sb_bob = Songbook.objects.create(title="Bob songbook", slug="bob-book")
         ChartImport.objects.create(
             user=self.alice, file_ref="pdf_upload/a.pdf", source_songbook=sb_alice,
         )
@@ -79,8 +79,8 @@ class OwnerIsolationTests(_BaseChartsViewTests):
         self.client.force_login(self.alice)
         response = self.client.get(reverse("charts:import_list"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Alice's book")
-        self.assertNotContains(response, "Bob's book")
+        self.assertContains(response, "Alice songbook")
+        self.assertNotContains(response, "Bob songbook")
 
     def test_detail_404s_for_other_users_import(self):
         ci = ChartImport.objects.create(
@@ -187,16 +187,32 @@ class PartialAndPageRowTests(_BaseChartsViewTests):
         self.assertContains(response, "3 failed")
 
     def test_build_page_rows_emits_failed_then_pending(self):
-        ci = ChartImport(
+        ci = ChartImport.objects.create(
+            user=self.alice,
+            file_ref="pdf_upload/rows.pdf",
             page_count=3,
             error_log={"page_failures": {"1": "OMR crash"}},
             status=ChartImportStatus.RUNNING,
         )
         rows = _build_page_rows(ci)
         self.assertEqual(len(rows), 3)
-        self.assertEqual(rows[0]["status"], "PENDING")
-        self.assertEqual(rows[1]["status"], "FAILED")
-        self.assertEqual(rows[1]["failure"], "OMR crash")
+        self.assertEqual(rows[0]["page_idx"], 1)
+        self.assertEqual(rows[0]["status"], "FAILED")
+        self.assertEqual(rows[0]["failure"], "OMR crash")
+        self.assertEqual(rows[1]["status"], "PENDING")
+
+    def test_single_page_failure_is_shown_on_detail(self):
+        """The orchestrator records a one-page failure under key "1"."""
+        ci = ChartImport.objects.create(
+            user=self.alice,
+            file_ref="pdf_upload/failed.pdf",
+            page_count=1,
+            error_log={"page_failures": {"1": "OMR crash"}},
+            status=ChartImportStatus.FAILED,
+        )
+        self.client.force_login(self.alice)
+        response = self.client.get(reverse("charts:import_detail", args=[ci.pk]))
+        self.assertContains(response, "OMR crash")
 
     def test_build_page_rows_empty_when_page_count_none(self):
         ci = ChartImport(page_count=None)
