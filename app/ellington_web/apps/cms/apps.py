@@ -14,3 +14,7 @@ class CmsConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.cms"
     verbose_name = "CMS"
+
+    def ready(self):
+        # Without this import the group-sync handlers never connect.
+        from . import signals  # noqa: F401

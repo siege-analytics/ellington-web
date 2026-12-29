@@ -286,9 +286,9 @@ class AdminQueueTests(TestCase):
 
     def test_admin_sees_queue_sorted_by_signal(self):
         # Rule A: 2 rejects, Rule B: 1 reject + 1 comment, Rule C: nothing
-        rule_a = _make_rule(self.bundle, self.master, rule_id="A")
-        rule_b = _make_rule(self.bundle, self.master, rule_id="B")
-        rule_c = _make_rule(self.bundle, self.master, rule_id="C")
+        rule_a = _make_rule(self.bundle, self.master, rule_id="A", name="Queue rule alpha")
+        rule_b = _make_rule(self.bundle, self.master, rule_id="B", name="Queue rule bravo")
+        rule_c = _make_rule(self.bundle, self.master, rule_id="C", name="Queue rule charlie")
         other_pedagogue = _make_pedagogue("other")
 
         Response.objects.create(
