@@ -15,13 +15,12 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
-from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path, include, re_path
 from django.views.generic import TemplateView
 
 from apps.core import views as core_views
+from apps.core.media import cms_image
 
 # Wagtail (#190 epic / #191 spike). Admin at /cms/ keeps the Django
 # /admin/ (Grappelli) URL untouched. Wagtail-served documents at
@@ -60,11 +59,11 @@ urlpatterns = [
     path("messages/<str:username>/", core_views.dm_thread, name="dm_thread"),
 ]
 
-# In dev, Daphne serves user-uploaded recordings from MEDIA_ROOT. In
-# production this URL is fronted by the deployment's static file server
-# (Nginx/CDN), so the helper is a no-op when DEBUG=False.
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# Only Wagtail's image folders are served from MEDIA_ROOT by path. Everything
+# else there (recordings, backing tracks, uploaded PDFs) has no URL of its own.
+urlpatterns += [
+    re_path(r"^media/(?P<folder>images|original_images)/(?P<path>.+)$", cms_image, name="cms_image"),
+]
 
 # Wagtail catch-all (#191). MUST be appended last so all explicit
 # Django app routes (including the /admin/, /accounts/, /charts/,

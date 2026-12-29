@@ -13,6 +13,8 @@ https://docs.djangoproject.com/en/5.0/ref/settings/
 import os
 from pathlib import Path
 
+from ellington_web.env import env_flag
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -23,7 +25,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get('SECRET_KEY', "tiddlywinks")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = bool(os.environ.get("DEBUG", default=1))
+# Off unless explicitly turned on. ``bool("0")`` is True, so never cast the
+# raw string.
+DEBUG = env_flag("DEBUG")
 
 #ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS").split(" ")
 ALLOWED_HOSTS = ["*"]
@@ -213,9 +217,9 @@ STATICFILES_DIRS = [BASE_DIR.parent / "static"]
 # Media files (user uploads — practice-flow Recordings, etc.). MEDIA_ROOT
 # in production points at a PVC mount in the pod; local dev defaults to
 # ``./media/`` under BASE_DIR so a fresh checkout doesn't crash.
-# ``MEDIA_URL`` is served by Daphne in dev and by the deployment's static
-# server in production (separate from STATIC_URL because user uploads are
-# never bundled with the application image).
+# Nothing serves ``MEDIA_URL`` wholesale: user audio goes through the
+# permission views in ``apps.practice.media`` and only CMS images are
+# reachable by path (``apps.core.media``). Do not add a blanket route.
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.environ.get("MEDIA_ROOT", str(BASE_DIR / "media"))
 
