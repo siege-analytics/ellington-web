@@ -43,9 +43,9 @@ User = get_user_model()
 
 def _make_recording(owner) -> Recording:
     """Spin up a minimal PracticeSession + Recording owned by ``owner``."""
-    songbook = Songbook.objects.create(title="t")
-    song = Song.objects.create(title="Song", songbook=songbook)
-    preset = StylePreset.objects.create(slug=f"p-{secrets.token_hex(4)}", name="P")
+    songbook = Songbook.objects.create(slug=f"sb-{secrets.token_hex(4)}", title="t")
+    song = Song.objects.create(slug=f"song-{secrets.token_hex(4)}", title="Song", songbook=songbook)
+    preset = StylePreset.objects.create(slug=f"p-{secrets.token_hex(4)}", display_name="P")
     session = PracticeSession.objects.create(
         user=owner,
         song=song,

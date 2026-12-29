@@ -28,7 +28,7 @@ User = get_user_model()
 def _make_recording(owner) -> Recording:
     songbook = Songbook.objects.create(title="t")
     song = Song.objects.create(title="Song", songbook=songbook)
-    preset = StylePreset.objects.create(slug=f"p-{secrets.token_hex(4)}", name="P")
+    preset = StylePreset.objects.create(slug=f"p-{secrets.token_hex(4)}", display_name="P")
     session = PracticeSession.objects.create(
         user=owner, song=song, target_preset=preset, tempo_bpm=120,
     )

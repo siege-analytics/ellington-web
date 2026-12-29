@@ -74,7 +74,6 @@ def _make_preset(slug: str = "test-preset") -> StylePreset:
     return StylePreset.objects.create(
         slug=slug,
         display_name="Test Preset",
-        is_placeholder=False,
     )
 
 
