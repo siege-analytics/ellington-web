@@ -1,0 +1,7 @@
+{% if not signed_in %}
+  <p class="meta corpus-reference"><a href="{% url 'login' %}">Sign in</a> to see this rule.</p>
+{% elif token %}
+  {% include "rule_review/_rule_token.html" %}
+{% else %}
+  <p class="meta corpus-reference">This rule is no longer in the active corpus.</p>
+{% endif %}
