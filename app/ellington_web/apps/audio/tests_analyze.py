@@ -141,16 +141,16 @@ class AnalyzeRecordingTaskTests(TestCase):
                 self.sample_rate = 22050
                 self.hop_length = 512
 
-        from apps.audio import analyze as analyze_module
-
-        with mock.patch.object(
-            analyze_module, "align_recording", return_value=alignment, create=True,
-        ), mock.patch.object(
-            analyze_module, "extract_pitch_trace", return_value=FakePitchTrace(), create=True,
-        ), mock.patch.object(
-            analyze_module, "fire_all", return_value=[], create=True,
-        ), mock.patch.object(
-            analyze_module, "compare_slice", return_value=[
+        # generate_verdicts imports these when it runs, so patch the source
+        # modules.
+        with mock.patch(
+            "apps.audio.alignment.align_recording", return_value=alignment,
+        ), mock.patch(
+            "apps.audio.pitch.extract_pitch_trace", return_value=FakePitchTrace(),
+        ), mock.patch(
+            "apps.engine_rules.firing.fire_all", return_value=[],
+        ), mock.patch(
+            "apps.audio.comparator.compare_slice", return_value=[
                 RuleVerdict(
                     slice_id="analyze-song-whole",
                     rule_id="r-001",
@@ -160,7 +160,7 @@ class AnalyzeRecordingTaskTests(TestCase):
                     verdict_confidence=0.8,
                     rule_evaluability_confidence=1.0,
                 ),
-            ], create=True,
+            ],
         ), mock.patch(
             "apps.practice.storage.absolute_path_for", return_value="/tmp/u.wav",
         ), mock.patch(

@@ -85,4 +85,4 @@ jobs:
         run: >-
           python manage.py test --noinput
           apps.cms apps.engine_rules apps.voicings apps.charts
-          apps.rule_review apps.core apps.styles apps.practice ingest.musescore
+          apps.rule_review apps.core apps.styles apps.practice apps.audio ingest.irealpro ingest.musescore
