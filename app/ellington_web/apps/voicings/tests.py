@@ -120,10 +120,12 @@ class VoicingListViewTests(TestCase):
         self.maj7 = _make_voicing(
             self.bundle,
             voicing_id="cmaj7-1", chord_quality="maj7", category="shell",
+            name="Cmaj7 shell fixture",
         )
         self.dom7 = _make_voicing(
             self.bundle,
             voicing_id="cdom7-1", chord_quality="dom7", category="drop2",
+            name="C7 drop 2 fixture",
         )
         self.user = User.objects.create_user(
             username="trevor", password=secrets.token_urlsafe(16),
