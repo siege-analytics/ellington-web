@@ -6,10 +6,55 @@ is seeded by the plugin catalog sync — if it doesn't exist yet, this
 migration creates a placeholder so the page can link.
 
 Idempotent: safe to re-run.
+
+Migrations get historical models, which have the database fields but not
+Wagtail's / treebeard's tree methods (``add_child``). The tree columns are
+therefore set here directly, the same way Wagtail's own data migrations do.
 """
 
 from django.db import migrations
-from django.utils.text import slugify
+
+# treebeard MP_Node path encoding as used by wagtailcore.Page.
+PATH_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+PATH_STEP = 4
+
+
+def _next_child_path(Page, parent):
+    last = (
+        Page.objects.filter(depth=parent.depth + 1, path__startswith=parent.path)
+        .order_by("-path")
+        .values_list("path", flat=True)
+        .first()
+    )
+    number = int(last[-PATH_STEP:], 36) + 1 if last else 1
+    step = ""
+    while number:
+        number, digit = divmod(number, len(PATH_ALPHABET))
+        step = PATH_ALPHABET[digit] + step
+    return parent.path + step.rjust(PATH_STEP, "0")
+
+
+def _add_child(apps, parent, model, **fields):
+    Page = apps.get_model("wagtailcore", "Page")
+    ContentType = apps.get_model("contenttypes", "ContentType")
+    content_type, _ = ContentType.objects.get_or_create(
+        app_label="cms", model=model._meta.model_name,
+    )
+    page = model.objects.create(
+        path=_next_child_path(Page, parent),
+        depth=parent.depth + 1,
+        numchild=0,
+        url_path=f"{parent.url_path}{fields['slug']}/",
+        content_type=content_type,
+        locale_id=parent.locale_id,
+        draft_title=fields["title"],
+        live=True,
+        has_unpublished_changes=False,
+        **fields,
+    )
+    parent.numchild += 1
+    Page.objects.filter(pk=parent.pk).update(numchild=parent.numchild)
+    return page
 
 
 def seed_joe_pass_profile(apps, schema_editor):
@@ -42,17 +87,18 @@ def seed_joe_pass_profile(apps, schema_editor):
 
     index = MastersIndexPage.objects.filter(slug="masters").first()
     if index is None:
-        index = MastersIndexPage(
+        index = _add_child(
+            apps, root, MastersIndexPage,
             title="Masters",
             slug="masters",
             intro="<p>Pedagogical biographies of the canonical players.</p>",
         )
-        root.add_child(instance=index)
 
     if MasterProfilePage.objects.filter(slug="joe-pass").exists():
         return
 
-    page = MasterProfilePage(
+    _add_child(
+        apps, index, MasterProfilePage,
         title="Joe Pass",
         slug="joe-pass",
         master=master,
@@ -67,20 +113,30 @@ def seed_joe_pass_profile(apps, schema_editor):
              "voice-leading at this register.</p>"),
         ],
     )
-    index.add_child(instance=page)
 
 
 def remove_joe_pass_profile(apps, schema_editor):
+    Page = apps.get_model("wagtailcore", "Page")
     MasterProfilePage = apps.get_model("cms", "MasterProfilePage")
     MastersIndexPage = apps.get_model("cms", "MastersIndexPage")
-    MasterProfilePage.objects.filter(slug="joe-pass").delete()
-    MastersIndexPage.objects.filter(slug="masters").delete()
+    for model, slug in ((MasterProfilePage, "joe-pass"), (MastersIndexPage, "masters")):
+        page = model.objects.filter(slug=slug).first()
+        if page is None:
+            continue
+        parent = Page.objects.filter(
+            depth=page.depth - 1, path=page.path[:-PATH_STEP],
+        ).first()
+        page.delete()
+        if parent is not None:
+            Page.objects.filter(pk=parent.pk).update(numchild=max(parent.numchild - 1, 0))
 
 
 class Migration(migrations.Migration):
 
     dependencies = [
         ("cms", "0003_masters_index_and_profile"),
+        # The historical models must match the current wagtailcore tables.
+        ("wagtailcore", "0094_alter_page_locale"),
     ]
 
     operations = [
