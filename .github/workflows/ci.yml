@@ -73,3 +73,16 @@ jobs:
       - name: Django makemigrations dry-run (catches model/migration drift)
         working-directory: app/ellington_web
         run: python manage.py makemigrations --check --dry-run
+
+      - name: Tests
+        working-directory: app/ellington_web
+        env:
+          SQL_HOST: localhost
+          SQL_PORT: "5432"
+          SQL_DATABASE: ci
+          SQL_USER: ci
+          SQL_PASSWORD: x
+        run: >-
+          python manage.py test --noinput
+          apps.cms apps.engine_rules apps.voicings apps.charts
+          apps.rule_review apps.core apps.styles ingest.musescore
