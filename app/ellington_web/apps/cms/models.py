@@ -20,6 +20,8 @@ from wagtail.fields import RichTextField, StreamField
 from wagtail.images.blocks import ImageChooserBlock
 from wagtail.models import Page
 
+from apps.cms.blocks import EngineRuleReferenceBlock, VoicingReferenceBlock
+
 
 class HomePage(Page):
     """The site home page at ``/``.
@@ -95,12 +97,13 @@ class MasterProfilePage(Page):
             ])),
             ("image", ImageChooserBlock()),
             ("quote", blocks.BlockQuoteBlock()),
+            ("engine_rule_reference", EngineRuleReferenceBlock()),
+            ("voicing_reference", VoicingReferenceBlock()),
         ],
         blank=True,
         use_json_field=True,
-        help_text="Editorial prose. Block library is intentionally small"
-        " for Phase 1 (#198); engine_rule_reference / voicing_reference"
-        " blocks land in a follow-up.",
+        help_text="Editorial prose, plus references that render live from"
+        " the rule and voicing corpus (signed-in readers only).",
     )
     hero_image = models.ForeignKey(
         "wagtailimages.Image",
