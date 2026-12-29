@@ -83,6 +83,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         imagemagick \
     && rm -rf /var/lib/apt/lists/*
 
+# What omr-leadsheet expects at runtime that its pip install leaves out:
+# a word list, ImageMagick 7's `magick` name (Ubuntu ships 6, as `convert`),
+# permission to write PDFs, and its lyrics shell helper, which it looks for
+# relative to the installed package. Keep the ref equal to requirements.txt.
+ARG OMR_LEADSHEET_REF=ced92abc0226e5d7ad4a539e1607e2c1ad2c959f
+ADD https://raw.githubusercontent.com/dheerajchand/omr-leadsheet/${OMR_LEADSHEET_REF}/scripts/extract_lyrics.sh \
+    /tmp/extract_lyrics.sh
+RUN apt-get update && apt-get install -y --no-install-recommends wamerican \
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -s /usr/bin/convert /usr/local/bin/magick \
+    && sed -i 's/rights="none" pattern="PDF"/rights="read|write" pattern="PDF"/' /etc/ImageMagick-6/policy.xml \
+    && helper="$(python3 -c 'from omr_leadsheet.pipeline import lyrics; print(lyrics._SHELL_HELPER)')" \
+    && install -D -m 0755 /tmp/extract_lyrics.sh "$helper" \
+    && rm /tmp/extract_lyrics.sh
+
 # Build deps for native-extension Python packages. madmom (#86 chord
 # detection) requires Cython + numpy headers at install time. Installing
 # the apt build-essential + python3-dev + the two Python deps now so
