@@ -216,8 +216,12 @@ class MastersSeedMigrationTests(TestCase):
 
         index = MastersIndexPage.objects.get(slug="masters")
         profile = MasterProfilePage.objects.get(slug="joe-pass")
-        self.assertEqual(index.depth, 2)
+        self.assertEqual(index.depth, 3)
         self.assertEqual(profile.get_parent().pk, index.pk)
-        self.assertEqual(profile.url_path, "/masters/joe-pass/")
+        self.assertEqual(profile.url_path, "/home/masters/joe-pass/")
         self.assertEqual(profile.master.slug, "joe-pass")
         self.assertEqual(Page.find_problems(), ([], [], [], [], []))
+
+    def test_masters_and_login_pages_render(self):
+        for url in ("/masters/", "/masters/joe-pass/", "/accounts/login/"):
+            self.assertEqual(self.client.get(url).status_code, 200, url)
