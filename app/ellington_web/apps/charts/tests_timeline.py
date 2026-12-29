@@ -116,7 +116,7 @@ class TestBeatsPerMeasure(TestCase):
         self.assertEqual(beats_per_measure(song), 7)
 
     def test_malformed_falls_back_to_four(self) -> None:
-        song = _make_song(time_signature="not-a-sig")
+        song = _make_song(time_signature="bad")
         self.assertEqual(beats_per_measure(song), 4)
 
 

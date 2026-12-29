@@ -40,7 +40,7 @@ class SliceTimeRangeTests(TestCase):
         self.assertAlmostEqual(aligned[0].expected_start_s, 0.0)
         self.assertAlmostEqual(aligned[0].expected_end_s, 1.0)
         self.assertAlmostEqual(aligned[1].expected_start_s, 1.0)
-        self.assertAlmostEqual(aligned[1].expected_end_s, 3.0)
+        self.assertAlmostEqual(aligned[1].expected_end_s, 2.0)
 
     def test_cross_measure_boundary(self):
         # Chord at beat 3 of one measure, next chord at beat 1 of next

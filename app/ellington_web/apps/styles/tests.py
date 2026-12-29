@@ -867,8 +867,12 @@ class SyncPluginCatalogsAutoPresetTests(TestCase):
         untouched.
         """
         # Pre-populate: a curated preset that combines a master + an idiom
-        master = Master.objects.create(slug="joe-pass", name="Joe Pass", is_placeholder=False)
-        cm = Idiom.objects.create(slug="chord-melody", name="Chord Melody")
+        master, _ = Master.objects.update_or_create(
+            slug="joe-pass", defaults={"name": "Joe Pass", "is_placeholder": False},
+        )
+        cm, _ = Idiom.objects.get_or_create(
+            slug="chord-melody", defaults={"name": "Chord Melody"},
+        )
         curated = StylePreset.objects.create(
             slug="joe-pass-chord-melody",
             display_name="Joe Pass × Chord Melody",

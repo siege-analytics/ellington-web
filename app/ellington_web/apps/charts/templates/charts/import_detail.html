@@ -44,7 +44,7 @@
   <tbody>
     {% for row in page_rows %}
     <tr>
-      <td>{{ row.page_idx|add:1 }}</td>
+      <td>{{ row.page_idx }}</td>
       <td><span class="badge badge--{{ row.status|lower }}">{{ row.status }}</span></td>
       <td>
         {% if row.song %}
