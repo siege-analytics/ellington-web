@@ -272,6 +272,19 @@ def _read_musicxml(xml_path: Path) -> "Score":
     return converter.parse(str(xml_path))
 
 
+def _title_from(metadata) -> str:
+    """Work title, else movement title (where music21-written files put it).
+
+    With neither, music21 fills ``movementName`` with the file name, which is
+    our temp file here, so anything that looks like a score file is ignored.
+    """
+    for attr in ("title", "movementName"):
+        value = (getattr(metadata, attr, None) or "").strip()
+        if value and not value.lower().endswith((".musicxml", ".xml", ".mxl", ".mscz")):
+            return value
+    return "(untitled)"
+
+
 def _map_score(score: "Score") -> ParsedSong:
     """Convert a music21 ``Score`` to our ``ParsedSong`` dataclass."""
     from music21 import tempo as t_mod
@@ -279,7 +292,7 @@ def _map_score(score: "Score") -> ParsedSong:
     warnings: list[str] = []
 
     metadata = score.metadata
-    title = (getattr(metadata, "title", None) or "").strip() or "(untitled)"
+    title = _title_from(metadata)
     composer = (getattr(metadata, "composer", None) or "").strip()
 
     # Time signature — first one found, defaults to 4/4
