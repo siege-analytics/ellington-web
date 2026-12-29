@@ -8,7 +8,11 @@ cleanly.
 
 from __future__ import annotations
 
+import secrets
+
 from django import forms
+from django.db.models import Q
+from django.utils.text import slugify
 
 from .models import ChartImport, Songbook
 from .storage import ALLOWED_PDF_EXTENSIONS, store_pdf_upload
@@ -18,6 +22,21 @@ from .tasks import dispatch_pdf_chart
 # 100 MB cap. A typical Real Book scan is ~20-50 MB; 100 MB leaves
 # headroom for higher-resolution scans without inviting absurd uploads.
 _MAX_PDF_BYTES = 100 * 1024 * 1024
+
+
+def _songbooks_to_add_to(user):
+    """Songbooks an upload by ``user`` may write into.
+
+    An upload can replace songs of the same title, so this is the user's own
+    books, plus older ownerless ones their earlier uploads already went to.
+    """
+    if user is None or not user.is_authenticated:
+        return Songbook.objects.none()
+    if user.is_staff:
+        return Songbook.objects.all()
+    return Songbook.objects.filter(
+        Q(owner=user) | Q(owner__isnull=True, chart_imports__user=user)
+    ).distinct()
 
 
 class PDFUploadForm(forms.Form):
@@ -37,7 +56,7 @@ class PDFUploadForm(forms.Form):
         help_text="Lead-sheet PDF — a single page or a multi-page book scan. Max 100 MB.",
     )
     songbook = forms.ModelChoiceField(
-        queryset=Songbook.objects.all(),
+        queryset=Songbook.objects.none(),  # narrowed per user in __init__
         required=False,
         label="Existing songbook",
         help_text="Pick one of your existing songbooks.",
@@ -48,6 +67,10 @@ class PDFUploadForm(forms.Form):
         label="Or create a new songbook",
         help_text="Leave blank if picking an existing one above.",
     )
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["songbook"].queryset = _songbooks_to_add_to(user)
 
     def clean_pdf(self):
         uploaded = self.cleaned_data["pdf"]
@@ -106,8 +129,13 @@ class PDFUploadForm(forms.Form):
         # Resolve songbook (pick-or-create)
         songbook = cd.get("songbook")
         if songbook is None:
+            title = cd["new_songbook_name"].strip()
+            # slug is unique and has no default, so it must be set here.
+            stem = slugify(title)[:50] or "songbook"
             songbook = Songbook.objects.create(
-                title=cd["new_songbook_name"].strip(),
+                slug=f"{stem}-{secrets.token_hex(4)}",
+                title=title,
+                owner=user,
             )
 
         chart_import = ChartImport.objects.create(

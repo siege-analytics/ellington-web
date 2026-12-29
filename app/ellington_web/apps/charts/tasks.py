@@ -30,6 +30,7 @@ fix). Status enum + error_log are the audit trail.
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 import shutil
 import tempfile
 from pathlib import Path
@@ -285,6 +286,13 @@ def _ingest_outcome(
 
     try:
         parsed = parse_path(outcome.mscz_path)
+        # Songs are keyed by title within a songbook, so two untitled
+        # uploads would overwrite each other. Name them by import.
+        parsed = [
+            replace(song, title=f"Untitled chart (import #{chart_import.pk})")
+            if song.title == "(untitled)" else song
+            for song in parsed
+        ]
         summary = import_parsed_songs(
             parsed=parsed,
             songbook_slug=songbook_slug,
