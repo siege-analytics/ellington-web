@@ -59,7 +59,7 @@ def _make_pedagogue(username: str) -> User:
 class ResponseModelTests(TestCase):
     def setUp(self):
         self.bundle = _make_bundle()
-        self.master = Master.objects.create(slug="joe-pass", name="Joe Pass")
+        self.master = Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})[0]
         self.rule = _make_rule(self.bundle, self.master)
         self.trevor = _make_pedagogue("trevor")
 
@@ -94,7 +94,7 @@ class ResponseModelTests(TestCase):
 class RuleListViewTests(TestCase):
     def setUp(self):
         self.bundle = _make_bundle()
-        self.master = Master.objects.create(slug="joe-pass", name="Joe Pass")
+        self.master = Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})[0]
         self.rule = _make_rule(self.bundle, self.master)
         self.trevor = _make_pedagogue("trevor")
 
@@ -131,7 +131,7 @@ class RuleListViewTests(TestCase):
 class RuleDetailViewTests(TestCase):
     def setUp(self):
         self.bundle = _make_bundle()
-        self.master = Master.objects.create(slug="joe-pass", name="Joe Pass")
+        self.master = Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})[0]
         self.rule = _make_rule(self.bundle, self.master)
         self.trevor = _make_pedagogue("trevor")
         self.stranger = User.objects.create_user(
@@ -272,7 +272,7 @@ class RuleDetailViewTests(TestCase):
 class AdminQueueTests(TestCase):
     def setUp(self):
         self.bundle = _make_bundle()
-        self.master = Master.objects.create(slug="joe-pass", name="Joe Pass")
+        self.master = Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})[0]
         self.admin = User.objects.create_user(
             username="dheeraj", is_staff=True,
             password=secrets.token_urlsafe(16),
@@ -320,7 +320,7 @@ class AdminQueueTests(TestCase):
 class CommentThreadTests(TestCase):
     def setUp(self):
         self.bundle = _make_bundle()
-        self.master = Master.objects.create(slug="joe-pass", name="Joe Pass")
+        self.master = Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})[0]
         self.rule = _make_rule(self.bundle, self.master)
         self.trevor = _make_pedagogue("trevor")
         self.admin = User.objects.create_user(
@@ -390,7 +390,7 @@ class RuleLibraryViewTests(TestCase):
 
     def setUp(self):
         self.bundle = _make_bundle()
-        self.joe = Master.objects.create(slug="joe-pass", name="Joe Pass")
+        self.joe = Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})[0]
         self.ted = Master.objects.create(slug="ted-greene", name="Ted Greene")
         self.user = User.objects.create_user(
             username="general1", password=secrets.token_urlsafe(16),
@@ -491,7 +491,7 @@ class RuleLibraryViewTests(TestCase):
 class PedagogueConfirmationModelTests(TestCase):
     def setUp(self):
         self.bundle = _make_bundle()
-        self.master = Master.objects.create(slug="joe-pass", name="Joe Pass")
+        self.master = Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})[0]
         self.rule = _make_rule(self.bundle, self.master)
         self.trevor = _make_pedagogue("trevor")
 
@@ -540,7 +540,7 @@ class PedagogueConfirmationModelTests(TestCase):
 class ConfirmRuleViewTests(TestCase):
     def setUp(self):
         self.bundle = _make_bundle()
-        self.master = Master.objects.create(slug="joe-pass", name="Joe Pass")
+        self.master = Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})[0]
         self.rule = _make_rule(self.bundle, self.master)
         self.trevor = _make_pedagogue("trevor")
         self.stranger = User.objects.create_user(
@@ -622,7 +622,7 @@ class ConfirmRuleViewTests(TestCase):
 class ConfirmationQueueViewTests(TestCase):
     def setUp(self):
         self.bundle = _make_bundle()
-        self.master = Master.objects.create(slug="joe-pass", name="Joe Pass")
+        self.master = Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})[0]
         self.rule_a = _make_rule(
             self.bundle, self.master,
             work_id="w1", rule_id="r-a", name="rule A",

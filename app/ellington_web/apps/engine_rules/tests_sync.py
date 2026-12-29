@@ -75,11 +75,7 @@ class TestSyncEngineRulesHappyPath(TestCase):
     def setUp(self) -> None:
         # Master must exist before sync — production has the same
         # ordering constraint (sync_plugin_catalogs runs first).
-        Master.objects.create(
-            slug="joe-pass",
-            name="Joe Pass",
-            is_placeholder=False,
-        )
+        Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})
         self.bundle_bytes = _build_bundle()
 
     def _call(self, **kwargs) -> StringIO:
@@ -132,7 +128,7 @@ class TestSyncEngineRulesPolarity(TestCase):
     """Polarity is derived correctly from signed preferences."""
 
     def setUp(self) -> None:
-        Master.objects.create(slug="joe-pass", name="Joe Pass")
+        Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})
 
     def _run_with_preference(self, pref: int) -> EngineRule:
         bundle_bytes = _build_bundle(
@@ -198,7 +194,9 @@ class TestSyncEngineRulesValidation(TestCase):
             )
 
     def test_missing_master_skipped_with_warning(self) -> None:
-        # No Master.create — sync should skip the rule, not raise
+        # No joe-pass Master — sync should skip the rule, not raise. The cms
+        # seed migration creates one and its page protects it, so rename it.
+        Master.objects.filter(slug="joe-pass").update(slug="joe-pass-absent")
         bundle = _build_bundle()  # references joe-pass master
         path = Path("/tmp/test-engine-rules-no-master.tar.gz")
         path.write_bytes(bundle)
@@ -309,7 +307,7 @@ class TestDeactivationOfStaleRules(TestCase):
     that rule as is_active=False — never deletes it."""
 
     def setUp(self) -> None:
-        Master.objects.create(slug="joe-pass", name="Joe Pass")
+        Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})
 
     def test_omitted_rule_becomes_inactive(self) -> None:
         # First sync: two rules
@@ -371,7 +369,7 @@ class TestMassDeactivationGuard(TestCase):
     """
 
     def setUp(self) -> None:
-        Master.objects.create(slug="joe-pass", name="Joe Pass")
+        Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})
 
     def _seed_n_rules(self, n: int) -> None:
         """Populate N active rules via a synthetic first-sync."""

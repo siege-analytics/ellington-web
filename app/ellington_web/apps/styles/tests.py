@@ -26,7 +26,7 @@ User = get_user_model()
 
 class CatalogSlugUniquenessTests(TestCase):
     def test_master_slug_unique(self):
-        Master.objects.create(slug="joe-pass", name="Joe Pass")
+        Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})[0]
         with self.assertRaises(IntegrityError), transaction.atomic():
             Master.objects.create(slug="joe-pass", name="duplicate")
 
@@ -55,7 +55,7 @@ class CatalogSlugUniquenessTests(TestCase):
 
 class StylePresetAxisTests(TestCase):
     def setUp(self):
-        self.master = Master.objects.create(slug="joe-pass", name="Joe Pass")
+        self.master = Master.objects.update_or_create(slug="joe-pass", defaults={"name": "Joe Pass"})[0]
         self.style = Style.objects.create(slug="bebop", name="Bebop")
         self.idiom = Idiom.objects.create(slug="comping", name="Comping")
 
