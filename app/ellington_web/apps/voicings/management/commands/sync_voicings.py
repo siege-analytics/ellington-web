@@ -33,6 +33,7 @@ Refs: #186 Phase 2 (this command), plugin schema/voicings.schema.json
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -53,6 +54,12 @@ DEFAULT_SOURCE_URL = (
 )
 
 
+RELEASE_ASSET_URL = (
+    "https://github.com/siege-analytics/musescore4-chord-library-plugin"
+    "/releases/download/{tag}/voicings-library.json"
+)
+
+
 class Command(BaseCommand):
     help = (
         "Sync the chord-library plugin's voicings.json corpus into "
@@ -62,6 +69,13 @@ class Command(BaseCommand):
     def add_arguments(self, parser) -> None:
         parser.add_argument("--source-url", default=None)
         parser.add_argument("--local-path", default=None)
+        parser.add_argument(
+            "--release",
+            default=None,
+            help="Plugin library release tag (library-vX.Y.Z). Downloads"
+            " that release's catalog and checks its sha256. Passing an"
+            " earlier tag again rolls back to it.",
+        )
         parser.add_argument(
             "--plugin-sha",
             default=None,
@@ -81,10 +95,16 @@ class Command(BaseCommand):
         plugin_sha = options.get("plugin_sha")
         built_at_raw = options.get("built_at")
 
-        if local_path and source_url:
-            raise CommandError("Pass --source-url OR --local-path, not both.")
+        release = options.get("release")
+        if sum(map(bool, (local_path, source_url, release))) > 1:
+            raise CommandError(
+                "Pass only one of --release, --source-url and --local-path."
+            )
 
-        if local_path:
+        if release:
+            payload, source_descriptor = self._load_release(release)
+            mtime = None
+        elif local_path:
             payload, source_descriptor, mtime = self._load_local(local_path)
         else:
             url = source_url or getattr(
@@ -131,9 +151,19 @@ class Command(BaseCommand):
             plugin_commit_sha=plugin_sha,
         ).first()
         if existing:
+            if existing.is_active:
+                self.stdout.write(
+                    f"Bundle {plugin_sha[:8]} already imported "
+                    f"({existing.total_voicings} voicings). No-op."
+                )
+                return
+            with transaction.atomic():
+                self._activate(existing)
             self.stdout.write(
-                f"Bundle {plugin_sha[:8]} already imported "
-                f"({existing.total_voicings} voicings). No-op."
+                self.style.SUCCESS(
+                    f"Reactivated bundle {plugin_sha[:8]}: "
+                    f"{existing.total_voicings} voicings active."
+                )
             )
             return
 
@@ -183,11 +213,7 @@ class Command(BaseCommand):
                     f"got {inserted}. Rolling back."
                 )
 
-            VoicingBundle.objects.exclude(pk=bundle.pk).update(is_active=False)
-            Voicing.objects.exclude(bundle=bundle).update(is_active=False)
-            bundle.is_active = True
-            bundle.save(update_fields=["is_active"])
-            Voicing.objects.filter(bundle=bundle).update(is_active=True)
+            self._activate(bundle)
 
         self.stdout.write(
             self.style.SUCCESS(
@@ -195,6 +221,33 @@ class Command(BaseCommand):
                 f"voicings active."
             )
         )
+
+    def _activate(self, bundle) -> None:
+        """Make ``bundle`` the only active one. Call inside a transaction."""
+        VoicingBundle.objects.exclude(pk=bundle.pk).update(is_active=False)
+        Voicing.objects.exclude(bundle=bundle).update(is_active=False)
+        bundle.is_active = True
+        bundle.save(update_fields=["is_active"])
+        Voicing.objects.filter(bundle=bundle).update(is_active=True)
+
+    def _fetch(self, url: str) -> bytes:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            return response.read()
+
+    def _load_release(self, tag: str):
+        if not re.fullmatch(r"library-v[0-9A-Za-z.+-]+", tag):
+            raise CommandError("A library release tag looks like library-v1.0.0.")
+        url = RELEASE_ASSET_URL.format(tag=tag)
+        try:
+            data = self._fetch(url)
+            expected = self._fetch(url + ".sha256").split()[0].decode()
+        except (OSError, IndexError) as exc:
+            raise CommandError(f"Could not download release {tag}: {exc}")
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise CommandError(
+                f"Checksum mismatch for release {tag}. Nothing imported."
+            )
+        return json.loads(data), url
 
     # ---------------------------------------------------------------
     # I/O helpers
