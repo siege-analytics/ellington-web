@@ -1,13 +1,14 @@
 """Celery tasks for the audio pipeline (#235).
 
 First task: ``render_backing`` — produces a deterministic backing
-WAV for a Song using MuseScore CLI.
+backing track (MP3) for a Song using the MuseScore CLI.
 
 Per epic #232 design:
 1. Generate MusicXML from the Song (via apps.audio.musicxml)
 2. Write MusicXML to a tempfile
-3. Invoke mscore CLI with the SoundBank's path
-4. Content-address the output WAV under MEDIA_ROOT/backings/
+3. Invoke the mscore CLI. MuseScore 4 has no soundfont option, so it uses
+   its own configured sound; the SoundBank only keys the row
+4. Content-address the output MP3 under MEDIA_ROOT/backings/
 5. update_or_create BackingTrack row keyed on
    (song, bank, tempo_bpm, key)
 
@@ -23,12 +24,14 @@ import tempfile
 from pathlib import Path
 
 from celery import shared_task
+from django.conf import settings
 
 from apps.audio.models import SoundBank
 from apps.audio.musicxml import song_to_musicxml
 from apps.audio.storage import store_rendered_backing
 from apps.charts.models import Song
 from apps.practice.models import BackingTrack
+from ingest.musescore.parser import _find_mscore
 
 
 log = logging.getLogger(__name__)
@@ -36,6 +39,15 @@ log = logging.getLogger(__name__)
 
 MSCORE_BIN_DEFAULT = "mscore"
 RENDER_TIMEOUT_SECONDS = 300  # 5 min — bounds runaway renders
+
+
+def _mscore_binary() -> str:
+    """The worker image sets ELLINGTON_OMR_MSCORE_BIN / ELLINGTON_MSCORE_BIN."""
+    return (
+        getattr(settings, "ELLINGTON_OMR_MSCORE_BIN", None)
+        or _find_mscore()
+        or MSCORE_BIN_DEFAULT
+    )
 
 
 class RenderFailure(RuntimeError):
@@ -81,17 +93,10 @@ def render_backing(
         tmp = Path(tmp_dir)
         xml_path = tmp / "in.musicxml"
         xml_path.write_text(musicxml, encoding="utf-8")
-        wav_path = tmp / "out.wav"
+        # MP3: WAV export fails (exit 51) in the worker container.
+        audio_path = tmp / "out.mp3"
 
-        from django.conf import settings
-        bin_path = getattr(settings, "MSCORE_BINARY", MSCORE_BIN_DEFAULT)
-
-        cmd = [
-            bin_path,
-            "-o", str(wav_path),
-            str(xml_path),
-            "-s", bank.path,
-        ]
+        cmd = [_mscore_binary(), "-o", str(audio_path), str(xml_path)]
         try:
             result = subprocess.run(
                 cmd,
@@ -106,14 +111,14 @@ def render_backing(
                 f"for song={song.slug} bank={bank.name}"
             ) from exc
 
-        if result.returncode != 0 or not wav_path.exists():
+        if result.returncode != 0 or not audio_path.exists():
             raise RenderFailure(
                 f"MuseScore render failed (rc={result.returncode}) "
                 f"for song={song.slug} bank={bank.name}: "
                 f"stderr={result.stderr[:512]!r}"
             )
 
-        stored = store_rendered_backing(wav_path)
+        stored = store_rendered_backing(audio_path)
 
     backing, _ = BackingTrack.objects.update_or_create(
         song=song,
@@ -122,7 +127,7 @@ def render_backing(
         key=effective_key,
         defaults={
             "slug": f"{song.slug}-{bank.sha256[:8]}-{effective_tempo or 'auto'}",
-            "title": f"{song.title} (rendered via {bank.name})",
+            "title": f"{song.title} (backing track)",
             "audio_ref": stored.file_ref,
             "time_signature": song.time_signature or "4/4",
         },
