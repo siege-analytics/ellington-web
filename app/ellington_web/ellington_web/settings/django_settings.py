@@ -206,6 +206,9 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# The project-level static/ folder sits beside manage.py, one level above
+# BASE_DIR. Without this entry collectstatic skips it and brand.css 404s.
+STATICFILES_DIRS = [BASE_DIR.parent / "static"]
 
 # Media files (user uploads — practice-flow Recordings, etc.). MEDIA_ROOT
 # in production points at a PVC mount in the pod; local dev defaults to
