@@ -111,7 +111,7 @@ class SelfDeleteViewTests(TestCase):
             {"confirm_username": "bob"},
         )
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "doesn't match")
+        self.assertContains(response, "username doesn&#x27;t match")
         self.assertTrue(User.objects.filter(username="alice").exists())
 
     def test_post_with_matching_username_deletes_account(self):

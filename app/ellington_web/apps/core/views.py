@@ -263,11 +263,11 @@ def follow_user(request: HttpRequest, username: str) -> HttpResponse:
     target = get_object_or_404(User, username=username, is_active=True)
     if target.pk == request.user.pk:
         messages.error(request, "You can't follow yourself.")
-        return redirect("core:user_profile", username=username)
+        return redirect("user_profile", username=username)
 
     Follow.objects.get_or_create(follower=request.user, followed=target)
     messages.success(request, f"Following {target.username}.")
-    return redirect("core:user_profile", username=username)
+    return redirect("user_profile", username=username)
 
 
 @require_http_methods(["POST"])
@@ -278,12 +278,12 @@ def unfollow_user(request: HttpRequest, username: str) -> HttpResponse:
     from .models import Follow
 
     if not request.user.is_authenticated:
-        return redirect("core:user_profile", username=username)
+        return redirect("user_profile", username=username)
 
     target = get_object_or_404(User, username=username)
     Follow.objects.filter(follower=request.user, followed=target).delete()
     messages.info(request, f"Unfollowed {target.username}.")
-    return redirect("core:user_profile", username=username)
+    return redirect("user_profile", username=username)
 
 
 @require_http_methods(["GET"])
