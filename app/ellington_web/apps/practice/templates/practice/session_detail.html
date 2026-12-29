@@ -28,12 +28,26 @@
     {% if session.notes %}<tr><th>Notes</th><td>{{ session.notes|linebreaksbr }}</td></tr>{% endif %}
   </table>
 
+  {% if session.song %}
+    <h2>Backing track</h2>
+    {% if session.backing_track.audio_ref %}
+      <audio controls preload="metadata" src="{% url 'practice:session_backing_audio' session.id %}"></audio>
+    {% elif chord_rows %}
+      <form method="post" action="{% url 'practice:session_make_backing' session.id %}">
+        {% csrf_token %}
+        <button type="submit">Make backing track</button>
+      </form>
+    {% else %}
+      <p class="meta">This chart has no chords to play.</p>
+    {% endif %}
+  {% endif %}
+
   <h2>Recordings</h2>
   {% if recordings %}
     <ul>
       {% for rec in recordings %}
         <li>
-          <audio controls preload="metadata" src="{{ MEDIA_URL }}{{ rec.file_ref }}"></audio>
+          <audio controls preload="metadata" src="{% url 'practice:recording_audio' rec.id %}"></audio>
           {% if not rec.audio_verdicts.all %}
             <p class="meta">Recording saved. Feedback on your playing is not available yet.</p>
           {% endif %}
