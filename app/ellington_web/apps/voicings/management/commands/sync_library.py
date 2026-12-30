@@ -24,6 +24,8 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from apps.voicings.models import VoicingBundle
+
 RELEASE_URL = (
     "https://github.com/siege-analytics/musescore4-chord-library-plugin"
     "/releases/download/{tag}/{name}"
@@ -69,6 +71,9 @@ class Command(BaseCommand):
             data = root / "data"
             data.mkdir()
             self._extract(root / "catalogs.tar.gz", data)
+            # Both checks run before anything is written.
+            self._require_ids(data)
+            self._compare_chord_qualities(data / "chord-qualities.json")
             with transaction.atomic():
                 call_command(
                     "sync_voicings",
@@ -76,6 +81,10 @@ class Command(BaseCommand):
                     dry_run=dry_run,
                     stdout=self.stdout,
                 )
+                # Record where the voicings came from, not the temporary file.
+                VoicingBundle.objects.filter(
+                    source_url=f"file://{(root / 'voicings-library.json').resolve()}"
+                ).update(source_url=RELEASE_URL.format(tag=tag, name="voicings-library.json"))
                 # Before the rules: a rule is skipped when its master is missing.
                 call_command(
                     "sync_plugin_catalogs",
@@ -88,11 +97,11 @@ class Command(BaseCommand):
                     manifest_path=str(root / "manifest.json"),
                     dry_run=dry_run,
                     force=options["force"],
+                    strict=True,
                     stdout=self.stdout,
                 )
                 if dry_run:
                     transaction.set_rollback(True)
-            self._compare_chord_qualities(data / "chord-qualities.json")
         if dry_run:
             self.stdout.write(f"DRY RUN of {tag}: nothing was written.")
         else:
@@ -127,6 +136,14 @@ class Command(BaseCommand):
         missing = [name for name in CATALOGS if not (target / name).is_file()]
         if missing:
             raise CommandError(f"Release is missing catalogs: {', '.join(missing)}")
+
+    def _require_ids(self, data: Path) -> None:
+        """The catalog sync skips an entry with no id; a release must not."""
+        for name in CATALOGS:
+            key = name.removesuffix(".json")
+            entries = json.loads((data / name).read_bytes()).get(key) or []
+            if isinstance(entries, list) and not all(e.get("id") for e in entries):
+                raise CommandError(f"{name} has an entry with no id. Nothing imported.")
 
     def _compare_chord_qualities(self, released: Path) -> None:
         """The app ships its own copy of the chord qualities; say if it is behind."""
