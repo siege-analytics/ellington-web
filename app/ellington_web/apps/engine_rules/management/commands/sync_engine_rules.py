@@ -148,6 +148,11 @@ class Command(BaseCommand):
             help="With --bundle-path: the release's separate manifest.json.",
         )
         parser.add_argument(
+            "--strict",
+            action="store_true",
+            help="Fail, writing nothing, if any rule would be skipped.",
+        )
+        parser.add_argument(
             "--dry-run",
             action="store_true",
             help="Load, validate and report what would change; write nothing.",
@@ -200,6 +205,7 @@ class Command(BaseCommand):
         # One transaction: a refused or failed sync leaves nothing behind,
         # and a dry run is the real sync rolled back.
         dry_run = options.get("dry_run", False)
+        self.strict = options.get("strict", False)
         with transaction.atomic():
             existing_pks = set(EngineRule.objects.values_list("pk", flat=True))
             bundle = self._upsert_bundle(manifest)
@@ -337,6 +343,8 @@ class Command(BaseCommand):
             try:
                 master = Master.objects.get(slug=master_id)
             except Master.DoesNotExist:
+                if self.strict:
+                    raise CommandError(f"{path}: master '{master_id}' not in DB")
                 self.stdout.write(
                     self.style.WARNING(
                         f"  skipping {path}: master '{master_id}' not in DB "
@@ -367,6 +375,8 @@ class Command(BaseCommand):
     ) -> int | None:
         rule_id = entry.get("rule_id")
         if not rule_id:
+            if self.strict:
+                raise CommandError(f"rule with no rule_id under {master.slug}/{work_id}")
             self.stdout.write(
                 self.style.WARNING(
                     f"  skipping rule with no rule_id under {master.slug}/{work_id}"
