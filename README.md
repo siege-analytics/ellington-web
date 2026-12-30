@@ -1,6 +1,6 @@
 # ellington-web
 
-Ellington web application — Django on the GeoDjango Simple Template ([siege-analytics/geodjango_simple_template](https://github.com/siege-analytics/geodjango_simple_template)). Consumes the [`siege-analytics/ellington-systems`](https://github.com/siege-analytics/ellington-systems) engine. Part of [ellington-systems#12](https://github.com/siege-analytics/ellington-systems/issues/12).
+Ellington web application — Django on the GeoDjango Simple Template ([siege-analytics/geodjango_simple_template](https://github.com/siege-analytics/geodjango_simple_template)). Its chord and masters library comes from the [chord library plugin](https://github.com/siege-analytics/musescore4-chord-library-plugin) releases (`manage.py sync_library`, plugin#659); it does not import `ellington-systems`. Part of [ellington-systems#12](https://github.com/siege-analytics/ellington-systems/issues/12).
 
 Production deploys to the cyberpower microk8s cluster at [https://ellington.siegeanalytics.com](https://ellington.siegeanalytics.com). Manifests live in [siege-analytics/ellington-web-manifests](https://github.com/siege-analytics/ellington-web-manifests).
 
