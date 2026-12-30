@@ -12,7 +12,7 @@ from django.test import SimpleTestCase
 
 from apps.audio import contract
 
-SPEC = Path(__file__).parent / "fixtures" / "engine-rules-firing-spec.md"
+SPEC = Path(__file__).parent / "fixtures" / "firing-spec-vendored.md"
 # Reserved for v2; §10.5 names these classes but not their fields.
 RESERVED = {"VoicingMatchEvidence", "RhythmAttackEvidence"}
 
