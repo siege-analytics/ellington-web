@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING
 
 from django.db.models import Case, IntegerField, Q, QuerySet, When
 
+from apps.engine_rules.firing import normalize_chord_symbol
 from apps.voicings.models import Voicing
 
 if TYPE_CHECKING:
@@ -150,6 +151,7 @@ _QUALITY_BY_SUFFIX = {
     suffix: quality for quality, suffixes in _EXACT_SUFFIXES.items() for suffix in suffixes
 }
 _ROOT_AND_SUFFIX = re.compile(r"([A-G][#b]?)(.*)")
+_SLASH_BASS = re.compile(r"/[A-G][#b♭♯]?$")
 
 
 def documented_chart_voicings(slices):
@@ -162,7 +164,11 @@ def documented_chart_voicings(slices):
     wanted = {}
     for slice_ in slices:
         symbol = slice_.target_chord_canonical
-        match = _ROOT_AND_SUFFIX.fullmatch(symbol or "")
+        # "B-7b5" reads as "Bm7b5". A slash chord still matches nothing.
+        written = symbol or ""
+        if not _SLASH_BASS.search(written):
+            written = normalize_chord_symbol(written)
+        match = _ROOT_AND_SUFFIX.fullmatch(written)
         if match and match[2] in _QUALITY_BY_SUFFIX:
             wanted[symbol] = (match[1], _QUALITY_BY_SUFFIX[match[2]])
     if not wanted:
