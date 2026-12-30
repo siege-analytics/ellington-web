@@ -193,7 +193,8 @@ _QUALITY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
 _SHORTHAND = (
     (re.compile(r"^(?:-|mi(?!n))"), "m"),
     (re.compile(r"^(m?)(?:\^|Δ)(\d*)"), lambda m: f"{m[1]}maj{m[2] or '7'}"),
-    (re.compile(r"^h7?$"), "m7b5"),
+    (re.compile(r"^[hø∅]7?$"), "m7b5"),
+    (re.compile(r"^(m|min)7\((b5)\)$"), r"\g<1>7\2"),
     (re.compile(r"^o7$"), "dim7"),
     (re.compile(r"^o$"), "dim"),
 )
