@@ -143,6 +143,11 @@ class Command(BaseCommand):
             ),
         )
         parser.add_argument(
+            "--manifest-path",
+            default=None,
+            help="With --bundle-path: the release's separate manifest.json.",
+        )
+        parser.add_argument(
             "--dry-run",
             action="store_true",
             help="Load, validate and report what would change; write nothing.",
@@ -184,6 +189,10 @@ class Command(BaseCommand):
             # manifest_dict is non-None when the release pipeline ships
             # manifest.json as a separate asset (v0.3+); fall back to
             # reading manifest-inside-tarball for offline / v0.2 paths.
+            if options.get("manifest_path"):
+                manifest_dict = json.loads(
+                    Path(options["manifest_path"]).read_text(encoding="utf-8")
+                )
             manifest = manifest_dict if manifest_dict is not None else _load_manifest(tar)
             self._validate_manifest(manifest)
             rules_by_path = _load_rules_files(tar)
