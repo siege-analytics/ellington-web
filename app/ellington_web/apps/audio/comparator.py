@@ -116,6 +116,8 @@ def _evaluate_one(
 
     # ----- Quality-prescribing rules → chord-tone membership ---------
     if _prescribes_quality(then):
+        if not obs.chord_tones_measured:
+            return _deferred(rule, obs, "chord tones were not measured for this slice")
         evidence, verdict_label = _evaluate_chord_tone_membership(
             obs, rule.polarity,
         )
@@ -129,6 +131,8 @@ def _evaluate_one(
 
     # ----- Scale-tone-prescribing rules → scale drift ----------------
     if _prescribes_scale_constraint(then):
+        if not (obs.scale_drift_measured or obs.scale_drift_per_frame_semitones):
+            return _deferred(rule, obs, "pitch drift was not measured for this slice")
         evidence, verdict_label = _evaluate_scale_drift(
             obs, rule.polarity, then,
         )
@@ -141,7 +145,13 @@ def _evaluate_one(
         )
 
     # ----- Voicing / rhythm / anything else → deferred ---------------
-    reason = _deferral_reason(then)
+    return _deferred(rule, obs, _deferral_reason(then))
+
+
+def _deferred(
+    rule: RuleFireResult, obs: SliceObservation, reason: str,
+) -> RuleVerdict:
+    """A neutral verdict: we cannot grade this rule for this slice."""
     deferred = DeferredEvidence(
         reason=reason,
         deferred_until_version="v0.2",

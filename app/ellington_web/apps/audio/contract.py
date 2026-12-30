@@ -69,6 +69,10 @@ class SliceObservation:
     alignment_confidence: float = 0.0
     pitch_extraction_confidence: float = 0.0
     observation_confidence: float = 0.0
+    # False when the pipeline never measured these, so the zeros above must
+    # not be read as "played none of the chord" or "stayed on scale".
+    chord_tones_measured: bool = True
+    scale_drift_measured: bool = True
 
 
 # ---------------------------------------------------------------------------
