@@ -5,6 +5,7 @@ from pathlib import Path
 
 from django.test import SimpleTestCase
 
+from apps.engine_rules.alignment import _root_of
 from apps.engine_rules.firing import Slice, augment
 
 FIXTURE = Path(__file__).parent / "harmonic_context_fixture.json"
@@ -39,9 +40,15 @@ class HarmonicContextTests(SimpleTestCase):
     def test_shorthand_chords_are_not_read_as_dominants(self):
         for symbol, quality in (
             ("C-7", "min7"), ("A-7b5", "min7b5"), ("Ah7", "min7b5"),
-            ("Gmi7", "min7"), ("C-7/Bb", "min7"), ("C^7", "maj7"),
+            ("Gmi7", "min7"), ("C-7/Bb", "min7"),
+            ("Aø7/G", "min7b5"), ("A∅7", "min7b5"), ("Aø", "min7b5"),
+            ("A-7(b5)/D", "min7b5"), ("Cm7(b5)", "min7b5"), ("C^7", "maj7"),
             ("CΔ9", "maj9"), ("C-^7", "minMaj7"), ("Bo7", "dim7"),
             ("C7", "dom7"), ("C6/9", "maj69"),
         ):
             with self.subTest(symbol=symbol):
                 self.assertEqual(augment(Slice(target_chord_canonical=symbol)).chord_quality, quality)
+
+    def test_accidental_spellings_share_a_root(self):
+        self.assertEqual(_root_of("B♭maj7"), _root_of("Bbmaj7"))
+        self.assertEqual(_root_of("F♯-7"), _root_of("F#m7"))

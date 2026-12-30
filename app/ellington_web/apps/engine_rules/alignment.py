@@ -183,7 +183,9 @@ def _root_of(chord_symbol: str) -> Optional[str]:
     """
     if not chord_symbol:
         return None
-    match = _ROOT_PATTERN.match(chord_symbol.strip())
+    match = _ROOT_PATTERN.match(
+        chord_symbol.strip().replace("♭", "b").replace("♯", "#")
+    )
     return match.group(1) if match else None
 
 
