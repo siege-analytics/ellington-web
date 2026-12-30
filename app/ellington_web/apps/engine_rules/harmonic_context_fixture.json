@@ -1,0 +1,179 @@
+{
+ "_doc": "Firing spec section 3.1 parity fixture: harmonic.context when progression.position is not given.",
+ "cases": [
+  {
+   "key": "C",
+   "chord": "Cmaj7",
+   "next": null,
+   "harmonic_context": "tonic"
+  },
+  {
+   "key": "C",
+   "chord": "Am7",
+   "next": null,
+   "harmonic_context": "tonic"
+  },
+  {
+   "key": "C",
+   "chord": "Dm7",
+   "next": "G7",
+   "harmonic_context": "subdominant_function"
+  },
+  {
+   "key": "C",
+   "chord": "Fmaj7",
+   "next": null,
+   "harmonic_context": "subdominant_function"
+  },
+  {
+   "key": "C",
+   "chord": "F",
+   "next": null,
+   "harmonic_context": "subdominant_function"
+  },
+  {
+   "key": "C",
+   "chord": "G7",
+   "next": "Cmaj7",
+   "harmonic_context": "dominant_function"
+  },
+  {
+   "key": "C",
+   "chord": "G7",
+   "next": null,
+   "harmonic_context": "dominant_function"
+  },
+  {
+   "key": "C",
+   "chord": "G7alt",
+   "next": "Cmaj7",
+   "harmonic_context": "tension"
+  },
+  {
+   "key": "C",
+   "chord": "A7",
+   "next": "Dm7",
+   "harmonic_context": "dominant_function"
+  },
+  {
+   "key": "C",
+   "chord": "A7b9",
+   "next": "Dm7",
+   "harmonic_context": "tension"
+  },
+  {
+   "key": "C",
+   "chord": "Db7",
+   "next": "Cmaj7",
+   "harmonic_context": "dominant_function"
+  },
+  {
+   "key": "C",
+   "chord": "C7",
+   "next": null,
+   "harmonic_context": null
+  },
+  {
+   "key": "C",
+   "chord": "C7",
+   "next": "F",
+   "harmonic_context": "dominant_function"
+  },
+  {
+   "key": "C",
+   "chord": "Bb7",
+   "next": null,
+   "harmonic_context": null
+  },
+  {
+   "key": "C",
+   "chord": "Em7",
+   "next": null,
+   "harmonic_context": null
+  },
+  {
+   "key": "C",
+   "chord": "E",
+   "next": "Am7",
+   "harmonic_context": null
+  },
+  {
+   "key": "C",
+   "chord": "Bm7b5",
+   "next": "E7",
+   "harmonic_context": null
+  },
+  {
+   "key": "Am",
+   "chord": "Am",
+   "next": null,
+   "harmonic_context": "tonic"
+  },
+  {
+   "key": "Am",
+   "chord": "Dm7",
+   "next": null,
+   "harmonic_context": "subdominant_function"
+  },
+  {
+   "key": "Am",
+   "chord": "Bm7b5",
+   "next": "E7",
+   "harmonic_context": "subdominant_function"
+  },
+  {
+   "key": "Am",
+   "chord": "E7",
+   "next": "Am",
+   "harmonic_context": "dominant_function"
+  },
+  {
+   "key": "Am",
+   "chord": "E7b9",
+   "next": "Am",
+   "harmonic_context": "tension"
+  },
+  {
+   "key": "Am",
+   "chord": "Cmaj7",
+   "next": null,
+   "harmonic_context": null
+  },
+  {
+   "key": "Bb",
+   "chord": "Cm7",
+   "next": "F7",
+   "harmonic_context": "subdominant_function"
+  },
+  {
+   "key": "F#m",
+   "chord": "C#7",
+   "next": "F#m",
+   "harmonic_context": "dominant_function"
+  },
+  {
+   "key": "C",
+   "chord": "Dm7/G",
+   "next": null,
+   "harmonic_context": "subdominant_function"
+  },
+  {
+   "key": "",
+   "chord": "G7",
+   "next": "C",
+   "harmonic_context": null
+  },
+  {
+   "key": "C",
+   "chord": "N.C.",
+   "next": null,
+   "harmonic_context": null
+  },
+  {
+   "key": "Dorian",
+   "chord": "Dm7",
+   "next": null,
+   "harmonic_context": null
+  }
+ ]
+}

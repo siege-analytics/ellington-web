@@ -274,6 +274,59 @@ class RuleFireResult:
 
 
 # ---------------------------------------------------------------------------
+# §3.1 — harmonic.context inference
+# ---------------------------------------------------------------------------
+
+
+_PITCH = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+_ALTERED = frozenset({
+    "alt7", "dom7b5", "dom7#5", "dom7b9", "dom7#9", "7sharp5b9", "13b9", "13sharp9",
+})
+
+
+def _root_pc(symbol: Optional[str]) -> Optional[int]:
+    match = re.match(r"^([A-G])([#b]?)", (symbol or "").strip())
+    if not match:
+        return None
+    return (_PITCH[match[1]] + {"#": 1, "b": -1, "": 0}[match[2]]) % 12
+
+
+def infer_harmonic_context(
+    chord: str, key: Optional[str], next_chord: Optional[str] = None,
+) -> Optional[str]:
+    """Spec §3.1. Returns None rather than guessing."""
+    key_match = re.match(r"^([A-G][#b]?)(m?)$", (key or "").strip())
+    root = _root_pc(chord)
+    if not key_match or root is None:
+        return None
+    degree = (root - _root_pc(key_match[1])) % 12
+    # Drop a slash bass ("Dm7/G") but keep the slash in "6/9".
+    quality = augment_chord_quality(re.sub(r"/[A-G][#b]?$", "", chord.strip()))
+    family = family_of(quality)
+
+    if family == "dom7":
+        following = _root_pc(next_chord)
+        down_fifth = following is not None and (following - root) % 12 == 5
+        down_half = following is not None and (root - following) % 12 == 1
+        if degree == 7 or down_fifth:
+            return "tension" if quality in _ALTERED else "dominant_function"
+        return "dominant_function" if down_half else None
+
+    minor = family == "min" and quality != "min7b5"
+    if key_match[2]:  # minor key
+        if degree == 0 and minor:
+            return "tonic"
+        if (degree == 5 and minor) or (degree == 2 and quality == "min7b5"):
+            return "subdominant_function"
+        return None
+    if (degree == 0 and family == "maj") or (degree == 9 and minor):
+        return "tonic"
+    if (degree == 2 and minor) or (degree == 5 and family == "maj"):
+        return "subdominant_function"
+    return None
+
+
+# ---------------------------------------------------------------------------
 # Augmentation
 # ---------------------------------------------------------------------------
 
@@ -292,14 +345,18 @@ def augment(slice_: Slice) -> Slice:
     # simple key-derived label when key is known.
     if slice_.key:
         slice_.scale_context = f"{slice_.key}_major"
-    # harmonic.context: heuristic placeholder. Real inference depends
-    # on full progression analysis; v0.1 sets it from progression.
+    # harmonic.context: from progression.position when given, else inferred
+    # from key + chord + next chord (spec §3.1).
     if slice_.progression_position in {"I", "vi", "IIImaj"}:
         slice_.harmonic_context = "tonic"
     elif slice_.progression_position == "V":
         slice_.harmonic_context = "dominant_function"
     elif slice_.progression_position in {"ii", "IV"}:
         slice_.harmonic_context = "subdominant_function"
+    elif not slice_.progression_position:
+        slice_.harmonic_context = infer_harmonic_context(
+            slice_.target_chord_canonical, slice_.key, slice_.next_chord_canonical,
+        )
     return slice_
 
 
