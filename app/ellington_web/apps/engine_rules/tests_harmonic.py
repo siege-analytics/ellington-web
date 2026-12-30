@@ -26,3 +26,22 @@ class HarmonicContextTests(SimpleTestCase):
             target_chord_canonical="G7", key="C", progression_position="I",
         ))
         self.assertEqual(slice_.harmonic_context, "tonic")
+
+    def test_minor_key_spellings(self):
+        for key in ("Gm", "G-", "Gmi", "Gmin", "G minor"):
+            with self.subTest(key=key):
+                slice_ = augment(Slice(target_chord_canonical="D7", key=key))
+                self.assertEqual(slice_.harmonic_context, "dominant_function")
+                self.assertEqual(slice_.scale_context, "G_minor")
+                tonic = augment(Slice(target_chord_canonical="G-6", key=key))
+                self.assertEqual(tonic.harmonic_context, "tonic")
+
+    def test_shorthand_chords_are_not_read_as_dominants(self):
+        for symbol, quality in (
+            ("C-7", "min7"), ("A-7b5", "min7b5"), ("Ah7", "min7b5"),
+            ("Gmi7", "min7"), ("C-7/Bb", "min7"), ("C^7", "maj7"),
+            ("CΔ9", "maj9"), ("C-^7", "minMaj7"), ("Bo7", "dim7"),
+            ("C7", "dom7"), ("C6/9", "maj69"),
+        ):
+            with self.subTest(symbol=symbol):
+                self.assertEqual(augment(Slice(target_chord_canonical=symbol)).chord_quality, quality)

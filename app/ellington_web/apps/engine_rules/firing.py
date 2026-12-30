@@ -188,6 +188,30 @@ _QUALITY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
 ]
 
 
+# Lead-sheet shorthands (iReal Pro and hand charts) rewritten to the spellings
+# the patterns below read. Each applies to the text right after the root.
+_SHORTHAND = (
+    (re.compile(r"^(?:-|mi(?!n))"), "m"),
+    (re.compile(r"^(m?)(?:\^|Δ)(\d*)"), lambda m: f"{m[1]}maj{m[2] or '7'}"),
+    (re.compile(r"^h7?$"), "m7b5"),
+    (re.compile(r"^o7$"), "dim7"),
+    (re.compile(r"^o$"), "dim"),
+)
+
+
+def normalize_chord_symbol(symbol: Optional[str]) -> str:
+    """"A-7b5/G" -> "Am7b5": shorthand spelled out, slash bass dropped."""
+    text = (symbol or "").strip().replace("♭", "b").replace("♯", "#")
+    text = re.sub(r"/[A-G][#b]?$", "", text)  # not the slash in "6/9"
+    match = re.match(r"^([A-G][#b]?)(.*)$", text)
+    if not match:
+        return text
+    root, rest = match[1], match[2]
+    for pattern, replacement in _SHORTHAND:
+        rest = pattern.sub(replacement, rest)
+    return root + rest
+
+
 def augment_chord_quality(target_chord_canonical: str) -> str:
     """Map a chord symbol to the most-specific canonical token (§3).
 
@@ -195,7 +219,7 @@ def augment_chord_quality(target_chord_canonical: str) -> str:
     (e.g. ``"C"``). Unrecognized symbols return ``"any"`` so a rule
     keyed off ``quality_binding: ["any"]`` still fires.
     """
-    target = (target_chord_canonical or "").strip()
+    target = normalize_chord_symbol(target_chord_canonical)
     if not target:
         return "any"
     for pattern, quality in _QUALITY_PATTERNS:
@@ -291,17 +315,27 @@ def _root_pc(symbol: Optional[str]) -> Optional[int]:
     return (_PITCH[match[1]] + {"#": 1, "b": -1, "": 0}[match[2]]) % 12
 
 
+def parse_key(key: Optional[str]) -> Optional[tuple[str, bool]]:
+    """(root, is_minor) for "C", "Gm", "G-", "G min", "Bb major"; else None."""
+    text = (key or "").strip().replace("♭", "b").replace("♯", "#")
+    match = re.match(r"^([A-G][#b]?)\s*(m|-|mi|min|minor|maj|major)?$", text)
+    if not match:
+        return None
+    return match[1], match[2] in {"m", "-", "mi", "min", "minor"}
+
+
 def infer_harmonic_context(
     chord: str, key: Optional[str], next_chord: Optional[str] = None,
 ) -> Optional[str]:
     """Spec §3.1. Returns None rather than guessing."""
-    key_match = re.match(r"^([A-G][#b]?)(m?)$", (key or "").strip())
+    parsed = parse_key(key)
+    chord = normalize_chord_symbol(chord)
+    next_chord = normalize_chord_symbol(next_chord)
     root = _root_pc(chord)
-    if not key_match or root is None:
+    if not parsed or root is None:
         return None
-    degree = (root - _root_pc(key_match[1])) % 12
-    # Drop a slash bass ("Dm7/G") but keep the slash in "6/9".
-    quality = augment_chord_quality(re.sub(r"/[A-G][#b]?$", "", chord.strip()))
+    degree = (root - _root_pc(parsed[0])) % 12
+    quality = augment_chord_quality(chord)
     family = family_of(quality)
 
     if family == "dom7":
@@ -313,7 +347,7 @@ def infer_harmonic_context(
         return "dominant_function" if down_half else None
 
     minor = family == "min" and quality != "min7b5"
-    if key_match[2]:  # minor key
+    if parsed[1]:  # minor key
         if degree == 0 and minor:
             return "tonic"
         if (degree == 5 and minor) or (degree == 2 and quality == "min7b5"):
@@ -344,7 +378,11 @@ def augment(slice_: Slice) -> Slice:
     # progression.position vs key analysis (§3). For now we emit a
     # simple key-derived label when key is known.
     if slice_.key:
-        slice_.scale_context = f"{slice_.key}_major"
+        parsed = parse_key(slice_.key)
+        if parsed and parsed[1]:
+            slice_.scale_context = f"{parsed[0]}_minor"
+        else:
+            slice_.scale_context = f"{parsed[0] if parsed else slice_.key}_major"
     # harmonic.context: from progression.position when given, else inferred
     # from key + chord + next chord (spec §3.1).
     if slice_.progression_position in {"I", "vi", "IIImaj"}:
