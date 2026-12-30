@@ -187,8 +187,8 @@ def _build_slice_observation(
     matched_chord_tones / total_chord_tones / off_chord_tones /
     scale_drift_semitones / confidences. Chord-tone derivation is
     placeholder until the slicer (#181) supplies a target_chord
-    canonical token; until then, we report 0/0 and let the comparator
-    handle it via DeferredEvidence or low confidence.
+    canonical token; until then, we mark chord tones and drift unmeasured,
+    and the comparator returns a neutral DeferredEvidence verdict.
     """
     from apps.audio.contract import SliceObservation
     import numpy as np
@@ -217,6 +217,8 @@ def _build_slice_observation(
         matched_chord_tones=0,
         total_chord_tones=0,
         scale_drift_semitones=0.0,
+        chord_tones_measured=False,
+        scale_drift_measured=False,
         alignment_confidence=float(alignment_confidence),
         pitch_extraction_confidence=float(pitch_conf),
         observation_confidence=composite,
