@@ -102,6 +102,15 @@ class SyncLibraryTests(TestCase):
             _sync(assets)
         self.assertFalse(VoicingBundle.objects.exists())
 
+    def test_records_release_url(self):
+        _sync(_release(*ONE))
+        self.assertTrue(VoicingBundle.objects.get().source_url.startswith("https://"))
+
+    def test_a_skipped_rule_fails_the_load(self):
+        with self.assertRaises(CommandError):
+            _sync(_release("a" * 40, "1.0.0", "Swing", ""))
+        self.assertFalse(VoicingBundle.objects.exists())
+
     def test_late_failure_undoes_earlier_steps(self):
         _sync(_release(*ONE))
         assets = _release(*TWO)
