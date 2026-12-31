@@ -218,6 +218,7 @@ class ExactDocumentedChartVoicingTests(TestCase):
             row.save(update_fields=["root", "tags"])
             return row
 
+        less_used = add("0-less-used", "less-used-inversion")
         exercise = add("a-exercise", "exercise-example-not-a-favorite")
         lesson = add("b-lesson")
         add("c-unchecked", "needs-human-fingering-check")
@@ -225,8 +226,8 @@ class ExactDocumentedChartVoicingTests(TestCase):
         matches = documented_chart_voicings(
             [augment(Slice(target_chord_canonical=s)) for s in symbols]
         )
-        self.assertEqual(matches["Dm7"], [lesson, exercise])
-        self.assertEqual(matches["Dmin7"], [lesson, exercise])
+        self.assertEqual(matches["Dm7"], [lesson, exercise, less_used])
+        self.assertEqual(matches["Dmin7"], [lesson, exercise, less_used])
         for symbol in ("Dm7b5", "Dm7/G", "D7", "Em7"):
             self.assertFalse(matches.get(symbol))
 
