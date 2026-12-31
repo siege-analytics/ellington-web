@@ -158,7 +158,8 @@ def documented_chart_voicings(slices):
     """One batch query for documented, untransposed lesson shapes for chart chords.
 
     Matches the written root spelling and the full quality suffix only. Returns
-    ``{symbol: [Voicing, ...]}``, lesson shapes before inversion exercises.
+    ``{symbol: [Voicing, ...]}``, lesson shapes before inversion exercises,
+    and less-used inversions last.
     Each row gets ``is_exercise`` set for the template.
     """
     wanted = {}
@@ -184,7 +185,8 @@ def documented_chart_voicings(slices):
         row.is_exercise = "exercise-example-not-a-favorite" in row.tags
         rows_by_key.setdefault((row.root, row.chord_quality), []).append(row)
     for rows in rows_by_key.values():
-        rows.sort(key=lambda r: r.is_exercise)
+        # Inversions the source says are used much less go last.
+        rows.sort(key=lambda r: ("less-used-inversion" in r.tags, r.is_exercise))
     return {symbol: rows_by_key.get(key, []) for symbol, key in wanted.items()}
 
 
